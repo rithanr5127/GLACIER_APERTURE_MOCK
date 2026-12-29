@@ -309,6 +309,7 @@
     completeMeta: document.getElementById("complete-meta"),
     gameoverMeta: document.getElementById("gameover-meta"),
     btnPlay: document.getElementById("btn-play"),
+    btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
     btnRestart: document.getElementById("btn-restart"),
     btnResume: document.getElementById("btn-resume"),
@@ -325,6 +326,90 @@
     btnRotLeftTouch: document.getElementById("btn-rot-left-touch"),
     btnRotRightTouch: document.getElementById("btn-rot-right-touch"),
     btnLightTouch: document.getElementById("btn-light-touch"),
+  };
+
+  // ========================================================================
+  // PROCEDURAL WEB AUDIO SYSTEM (Zero external assets)
+  // ========================================================================
+  const audio = {
+    ctx: null,
+    muted: false,
+    ambienceGain: null,
+    ambienceStarted: false,
+  };
+
+  function ensureAudio() {
+    if (!audio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audio.ctx = new AC();
+    }
+    if (audio.ctx.state === "suspended" && !audio.muted && engine.state === GameState.PLAYING) {
+      audio.ctx.resume().catch(() => {});
+    }
+    return audio.ctx;
+  }
+
+  function startAmbience() {
+    if (audio.ambienceStarted || audio.muted) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const bufferSize = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 320;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.035;
+    noise.connect(filter).connect(gain).connect(ctx.destination);
+    noise.start();
+    audio.ambienceGain = gain;
+    audio.ambienceStarted = true;
+  }
+
+  function updateAmbienceState() {
+    if (!audio.ambienceGain || !audio.ctx) return;
+    const active = !audio.muted && engine.state === GameState.PLAYING;
+    audio.ambienceGain.gain.setTargetAtTime(active ? 0.035 : 0.0, audio.ctx.currentTime, 0.08);
+  }
+
+  function playTone(freq, duration = 0.12, type = "sine", vol = 0.08, endFreq = null) {
+    if (audio.muted) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    const now = ctx.currentTime;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  const sfx = {
+    jump: () => playTone(260, 0.11, "triangle", 0.07, 460),
+    collect: () => playTone(580, 0.14, "sine", 0.08, 880),
+    seal: () => playTone(440, 0.22, "triangle", 0.09, 660),
+    hurt: () => playTone(180, 0.24, "sawtooth", 0.08, 85),
+    capture: () => {
+      playTone(523.25, 0.16, "sine", 0.09);
+      window.setTimeout(() => playTone(659.25, 0.18, "sine", 0.09), 90);
+      window.setTimeout(() => playTone(783.99, 0.28, "sine", 0.1), 180);
+    },
+    victory: () => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        window.setTimeout(() => playTone(f, 0.26, "triangle", 0.09), i * 110);
+      });
+    },
   };
 
   // ========================================================================
@@ -465,6 +550,7 @@
     }
 
     updateHud();
+    updateAmbienceState();
   }
 
   function loadLevel(index, resetLives = false) {
@@ -539,6 +625,7 @@
     });
 
     updateHud();
+    updateAmbienceState();
   }
 
   function updateHud() {
@@ -606,6 +693,7 @@
     engine.progress.stats.totalDeaths += 1;
     saveProgress(engine.progress);
     engine.invulnTimer = 1.4;
+    sfx.hurt();
     const rp = engine.respawnPoint || engine.level.spawn;
     engine.player.x = rp.x;
     engine.player.y = rp.y - engine.player.r - 2;
@@ -765,9 +853,17 @@
 
   function bindButtons() {
     dom.btnPlay.addEventListener("click", () => {
+      startAmbience();
       loadLevel(engine.selectedLevelIndex, true);
       setState(GameState.PLAYING);
     });
+    if (dom.btnMute) {
+      dom.btnMute.addEventListener("click", () => {
+        audio.muted = !audio.muted;
+        dom.btnMute.textContent = audio.muted ? "✕" : "♪";
+        updateAmbienceState();
+      });
+    }
     dom.btnPause.addEventListener("click", () => {
       if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
     });
@@ -899,6 +995,7 @@
       engine.player.grounded = false;
       engine.player.coyoteTimer = 0;
       engine.player.jumpBufferTimer = 0;
+      sfx.jump();
     }
 
     // Gravity & optional fast-fall
@@ -1130,6 +1227,7 @@
     for (const c of engine.cores) {
       if (!c.collected && Math.hypot(engine.player.x - c.x, engine.player.y - c.y) < engine.player.r + c.r) {
         c.collected = true;
+        sfx.collect();
         hudDirty = true;
       }
     }
@@ -1138,6 +1236,7 @@
     for (const s of engine.seals) {
       if (!s.active && Math.hypot(engine.player.x - s.x, engine.player.y - s.y) < engine.player.r + s.r) {
         s.active = true;
+        sfx.seal();
         hudDirty = true;
       }
     }
@@ -1186,8 +1285,10 @@
       recordLevelCompletion(engine.level.id);
       updateHud();
       if (engine.levelIndex + 1 >= LEVELS.length) {
+        sfx.victory();
         setState(GameState.VICTORY);
       } else {
+        sfx.capture();
         setState(GameState.LEVEL_COMPLETE);
       }
     }

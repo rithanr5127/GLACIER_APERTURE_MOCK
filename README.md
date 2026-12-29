@@ -107,6 +107,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Diagonal **crystal reflection sheen** on snowy ice platforms for enhanced depth and ice texture.
 - Smooth velocity-based **player squash & stretch** animation and directional visor highlight while maintaining crisp obstacle visibility and performance.
 
+## Phase 16 – Procedural Web Audio & Controls
+
+- Zero-dependency Web Audio API engine for **arctic wind ambience**, **jump**, **core/seal collection**, **hazard damage**, **silhouette capture**, and **victory fanfare**.
+- Added functional **Mute toggle** (`♪` / `✕`) in the HUD and automatic ambience pause/resume synchronized with game state.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
