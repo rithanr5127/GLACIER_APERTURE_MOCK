@@ -112,6 +112,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Zero-dependency Web Audio API engine for **arctic wind ambience**, **jump**, **core/seal collection**, **hazard damage**, **silhouette capture**, and **victory fanfare**.
 - Added functional **Mute toggle** (`♪` / `✕`) in the HUD and automatic ambience pause/resume synchronized with game state.
 
+## Phase 17 – Achievements & Floating Celebrations
+
+- Added floating canvas celebration toasts for **Cryo-Core pickups**, **Thermal Seals**, **Checkpoints**, and **Achievement unlocks**.
+- Preserved and expanded verified permanent achievements (`first_capture`, `flawless_chamber`, `speed_runner`, `expedition_complete`) saved in `localStorage`.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

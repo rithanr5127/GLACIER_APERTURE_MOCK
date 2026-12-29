@@ -434,6 +434,7 @@
     pulseCooldown: 0,
     introTimer: 0,
     accumulator: 0,
+    toasts: [],
     aperture: {
       angle: 0,
       targetAngle: Math.PI / 4,
@@ -562,6 +563,7 @@
     engine.pulseTimer = 0;
     engine.pulseCooldown = 0;
     engine.introTimer = 2.4;
+    engine.toasts = [];
     if (resetLives) engine.lives = 3;
     engine.deathsThisRun = 0;
 
@@ -669,18 +671,35 @@
     engine.pulseCooldown = 1.1;
   }
 
+  function addToast(text, color = "#67e8f9", x = engine.player.x, y = engine.player.y - 24) {
+    engine.toasts.push({ text, color, x, y, life: 1.5, maxLife: 1.5 });
+  }
+
+  function unlockAchievement(id, label) {
+    const p = engine.progress;
+    if (!p.achievements.includes(id)) {
+      p.achievements.push(id);
+      addToast(`ACHIEVEMENT: ${label}`, "#fbbf24", WORLD_WIDTH / 2, 120);
+      return true;
+    }
+    return false;
+  }
+
   function recordLevelCompletion(levelId) {
     const p = engine.progress;
     if (!p.completedLevels.includes(levelId)) {
       p.completedLevels.push(levelId);
     }
     p.stats.totalCaptures += 1;
-    if (!p.achievements.includes("first_capture")) p.achievements.push("first_capture");
-    if (engine.deathsThisRun === 0 && !p.achievements.includes("flawless_chamber")) {
-      p.achievements.push("flawless_chamber");
+    unlockAchievement("first_capture", "FIRST CAPTURE");
+    if (engine.deathsThisRun === 0) {
+      unlockAchievement("flawless_chamber", "FLAWLESS CHAMBER");
     }
-    if (p.completedLevels.length >= LEVELS.length && !p.achievements.includes("expedition_complete")) {
-      p.achievements.push("expedition_complete");
+    if (engine.elapsed < 25) {
+      unlockAchievement("speed_runner", "GLACIAL SPRINT");
+    }
+    if (p.completedLevels.length >= LEVELS.length) {
+      unlockAchievement("expedition_complete", "EXPEDITION COMPLETE");
     }
     saveProgress(p);
     buildLevelSelector();
@@ -935,6 +954,14 @@
     if (engine.pulseTimer > 0) engine.pulseTimer = Math.max(0, engine.pulseTimer - dt);
     if (engine.pulseCooldown > 0) engine.pulseCooldown = Math.max(0, engine.pulseCooldown - dt);
     if (engine.introTimer > 0) engine.introTimer = Math.max(0, engine.introTimer - dt);
+
+    // Floating celebration toasts
+    for (let i = engine.toasts.length - 1; i >= 0; i--) {
+      const t = engine.toasts[i];
+      t.y -= 28 * dt;
+      t.life -= dt;
+      if (t.life <= 0) engine.toasts.splice(i, 1);
+    }
 
     // Ambient dual-layer snowfall particles with gentle sway
     for (const pt of engine.particles) {
@@ -1219,6 +1246,7 @@
       if (!cp.active && Math.hypot(engine.player.x - cp.x, engine.player.y - (cp.y - 18)) < 28) {
         cp.active = true;
         engine.respawnPoint = { x: cp.x, y: cp.y };
+        addToast("CHECKPOINT", "#34d399", cp.x, cp.y - 36);
       }
     }
 
@@ -1228,6 +1256,7 @@
       if (!c.collected && Math.hypot(engine.player.x - c.x, engine.player.y - c.y) < engine.player.r + c.r) {
         c.collected = true;
         sfx.collect();
+        addToast("+1 CORE", "#67e8f9", c.x, c.y - 14);
         hudDirty = true;
       }
     }
@@ -1237,6 +1266,7 @@
       if (!s.active && Math.hypot(engine.player.x - s.x, engine.player.y - s.y) < engine.player.r + s.r) {
         s.active = true;
         sfx.seal();
+        addToast("SEAL ACTIVE", "#fbbf24", s.x, s.y - 20);
         hudDirty = true;
       }
     }
@@ -1660,6 +1690,20 @@
       ctx.restore();
     }
     ctx.restore();
+
+    // Floating Celebration Toasts
+    for (const t of engine.toasts) {
+      const alpha = Math.max(0, Math.min(1, t.life / t.maxLife));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "800 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = t.color;
+      ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+      ctx.shadowBlur = 6;
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
 
     // Level Introduction Banner (fades smoothly after level start)
     if (engine.state === GameState.PLAYING && engine.introTimer > 0) {
