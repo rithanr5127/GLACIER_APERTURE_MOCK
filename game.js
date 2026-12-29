@@ -8,6 +8,40 @@
 (function () {
   "use strict";
 
+  const STORAGE_KEY = "glacier_aperture_progress_v1";
+
+  function loadProgress() {
+    const fallback = {
+      completedLevels: [],
+      achievements: [],
+      stats: { totalCaptures: 0, totalDeaths: 0, totalRestarts: 0 },
+    };
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+        achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
+        stats: {
+          totalCaptures: Number(parsed.stats?.totalCaptures) || 0,
+          totalDeaths: Number(parsed.stats?.totalDeaths) || 0,
+          totalRestarts: Number(parsed.stats?.totalRestarts) || 0,
+        },
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveProgress(progress) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+  }
+
   // Logical coordinate system (16:9)
   const WORLD_WIDTH = 960;
   const WORLD_HEIGHT = 540;
@@ -298,6 +332,8 @@
     levelIndex: 0,
     level: null,
     lives: 3,
+    deathsThisRun: 0,
+    progress: loadProgress(),
     elapsed: 0,
     lastTimestamp: 0,
     rafId: null,
@@ -380,10 +416,11 @@
     dom.levelSelectGrid.innerHTML = "";
     LEVELS.forEach((lvl, idx) => {
       const btn = document.createElement("button");
+      const done = engine.progress.completedLevels.includes(lvl.id);
       btn.type = "button";
       btn.className = "level-chip" + (idx === engine.selectedLevelIndex ? " active" : "");
-      btn.innerHTML = `L${lvl.id}<span>${lvl.name.split(" ")[0]}</span>`;
-      btn.title = `${lvl.name} — ${lvl.objective.label}`;
+      btn.innerHTML = `L${lvl.id}${done ? " ✓" : ""}<span>${lvl.name.split(" ")[0]}</span>`;
+      btn.title = `${lvl.name} — ${lvl.objective.label}${done ? " (Completed)" : ""}`;
       btn.addEventListener("click", () => {
         engine.selectedLevelIndex = idx;
         Array.from(dom.levelSelectGrid.children).forEach((el, i) => {
@@ -429,6 +466,7 @@
     engine.pulseCooldown = 0;
     engine.introTimer = 2.4;
     if (resetLives) engine.lives = 3;
+    engine.deathsThisRun = 0;
 
     engine.accumulator = 0;
     engine.aperture = {
@@ -528,9 +566,29 @@
     engine.pulseCooldown = 1.1;
   }
 
+  function recordLevelCompletion(levelId) {
+    const p = engine.progress;
+    if (!p.completedLevels.includes(levelId)) {
+      p.completedLevels.push(levelId);
+    }
+    p.stats.totalCaptures += 1;
+    if (!p.achievements.includes("first_capture")) p.achievements.push("first_capture");
+    if (engine.deathsThisRun === 0 && !p.achievements.includes("flawless_chamber")) {
+      p.achievements.push("flawless_chamber");
+    }
+    if (p.completedLevels.length >= LEVELS.length && !p.achievements.includes("expedition_complete")) {
+      p.achievements.push("expedition_complete");
+    }
+    saveProgress(p);
+    buildLevelSelector();
+  }
+
   function damagePlayer() {
     if (engine.invulnTimer > 0) return;
     engine.lives -= 1;
+    engine.deathsThisRun += 1;
+    engine.progress.stats.totalDeaths += 1;
+    saveProgress(engine.progress);
     engine.invulnTimer = 1.4;
     const rp = engine.respawnPoint || engine.level.spawn;
     engine.player.x = rp.x;
@@ -578,6 +636,12 @@
       if (code === "KeyP" || code === "Escape") {
         if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
         else if (engine.state === GameState.PAUSED) setState(GameState.PLAYING);
+      }
+      if (code === "KeyR" && (engine.state === GameState.PLAYING || engine.state === GameState.PAUSED)) {
+        engine.progress.stats.totalRestarts += 1;
+        saveProgress(engine.progress);
+        loadLevel(engine.levelIndex, false);
+        setState(GameState.PLAYING);
       }
     });
 
@@ -1063,6 +1127,7 @@
     // Accurate silhouette capture occurs ONLY when both alignment and exposure are satisfied
     if (unlocked && apState.aligned && apState.exposure >= 1 && !apState.captured) {
       apState.captured = true;
+      recordLevelCompletion(engine.level.id);
       updateHud();
       if (engine.levelIndex + 1 >= LEVELS.length) {
         setState(GameState.VICTORY);

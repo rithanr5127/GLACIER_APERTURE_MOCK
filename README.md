@@ -84,6 +84,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Integrated all five levels with reliable menu level selection, **level introduction banners** showing the chamber name and its two obstacle types, **replay level** support from the completion overlay, and seamless **next-level progression**.
 - Individual level configurations load cleanly, and completing Level 5 (**Aurora Crown**) triggers the final expedition victory screen.
 
+## Phase 12 – Persistence, Checkpoints & Instant Restarts
+
+- Added safe `localStorage` persistence for **completed levels**, **permanent achievements** (`first_capture`, `flawless_chamber`, `expedition_complete`), and **saved statistics** (`totalCaptures`, `totalDeaths`, `totalRestarts`).
+- Added instant restart hotkey (`R`) during gameplay/pause that resets temporary level data (shadow, hazards, cores, seals, checkpoints, exposure) while preserving permanent progress.
+- Added completion checkmarks (`✓`) to the menu level selector.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
