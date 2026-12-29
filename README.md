@@ -69,6 +69,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Rebuilt Level 03 as **Crystal Veil** with a crystal cavern palette, elevated challenging platforms, mid-level checkpoints, and aperture objectives (`2 Seals + 3 Cryo-Cores`).
 - Enforces **exactly two obstacle types**: **Rotating Crystal Barriers** and the **3-second Trailing Shadow**.
 
+## Phase 09 – Level 04: Frostfall Abyss
+
+- Rebuilt Level 04 as **Frostfall Abyss** with vertical glacier exploration, moving ice platforms, mid-level checkpoints, and `5 Cryo-Cores + Aperture` objectives.
+- Enforces **exactly two obstacle types**: **Falling Icicles** and the **3-second Trailing Shadow**.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

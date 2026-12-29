@@ -158,33 +158,37 @@
     },
     {
       id: 4,
-      name: "Mirror Abyss",
+      name: "Frostfall Abyss",
       difficulty: 4,
-      palette: { top: "#101e3c", bottom: "#060c1a", accent: "#a5f3fc" },
-      obstacleTypes: ["cryo_prism", "cracking_floe"],
-      objective: { cores: 5, seals: 0, label: "5 Cryo-Cores" },
-      spawn: { x: 80, y: 470 },
-      aperture: { x: 874, y: 180, r: 30 },
+      palette: { top: "#0b1a36", bottom: "#030916", accent: "#7dd3fc" },
+      obstacleTypes: ["falling_icicle", "trailing_shadow"],
+      objective: { cores: 5, seals: 0, label: "5 Cryo-Cores + Aperture" },
+      spawn: { x: 82, y: 470 },
+      aperture: { x: 874, y: 120, r: 30 },
       platforms: [
-        { x: 150, y: 410, w: 160, h: 16 },
-        { x: 370, y: 340, w: 160, h: 16 },
-        { x: 580, y: 280, w: 160, h: 16 },
-        { x: 780, y: 225, w: 140, h: 16 },
+        { x: 140, y: 430, w: 125, h: 16 },
+        { x: 315, y: 360, w: 115, h: 16, range: 45, speed: 1.4, phase: 0 },
+        { x: 505, y: 290, w: 115, h: 16, range: 52, speed: 1.65, phase: 1.2 },
+        { x: 685, y: 215, w: 115, h: 16 },
+        { x: 790, y: 165, w: 130, h: 16 },
+      ],
+      checkpoints: [
+        { x: 202, y: 430 },
+        { x: 742, y: 215 },
       ],
       cores: [
-        { x: 230, y: 368 },
-        { x: 450, y: 298 },
+        { x: 202, y: 386 },
+        { x: 372, y: 316 },
+        { x: 562, y: 246 },
         { x: 480, y: 470 },
-        { x: 660, y: 238 },
-        { x: 780, y: 470 },
+        { x: 742, y: 172 },
       ],
       seals: [],
       obstacles: [
-        { type: "cryo_prism", x: 330, y: 270, beamLength: 130, speed: 0.9, phase: 0 },
-        { type: "cryo_prism", x: 640, y: 210, beamLength: 135, speed: -1.1, phase: 1.0 },
-        { type: "cracking_floe", x: 260, y: 486, w: 96, h: 26 },
-        { type: "cracking_floe", x: 510, y: 486, w: 96, h: 26 },
-        { type: "cracking_floe", x: 690, y: 486, w: 96, h: 26 },
+        { type: "falling_icicle", x: 270, y: 40, r: 15, speed: 210, interval: 2.1, phase: 0.2 },
+        { type: "falling_icicle", x: 465, y: 40, r: 15, speed: 235, interval: 1.85, phase: 0.9 },
+        { type: "falling_icicle", x: 650, y: 40, r: 15, speed: 250, interval: 1.65, phase: 0.5 },
+        { type: "trailing_shadow", delay: 3.0 },
       ],
     },
     {
@@ -446,7 +450,7 @@
       active: false,
     }));
 
-    engine.platforms = (engine.level.platforms || []).map((pf) => ({ ...pf }));
+    engine.platforms = (engine.level.platforms || []).map((pf) => ({ ...pf, baseX: pf.x }));
 
     engine.cores = engine.level.cores.map((c) => ({ x: c.x, y: c.y, r: 11, collected: false }));
     engine.seals = engine.level.seals.map((s) => ({ x: s.x, y: s.y, r: 16, active: false }));
@@ -901,8 +905,11 @@
       if (engine.player.vy < 0) engine.player.vy = 0;
     }
 
-    // One-way solid ice platforms (land cleanly from above)
+    // One-way solid ice platforms (including moving platforms)
     for (const pf of engine.platforms) {
+      if (pf.range) {
+        pf.x = pf.baseX + Math.sin(engine.elapsed * (pf.speed || 1) + (pf.phase || 0)) * pf.range;
+      }
       const withinX = engine.player.x + engine.player.r * 0.7 > pf.x && engine.player.x - engine.player.r * 0.7 < pf.x + pf.w;
       const wasAbove = prevY + engine.player.r <= pf.y + 6;
       const isBelowTop = engine.player.y + engine.player.r >= pf.y;
