@@ -40,6 +40,13 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Snowy ice platforms with drop shadows, crisp snow caps, and hanging mini-icicle trim.
 - Dual-layer optimized snowfall with gentle sinusoidal drift.
 
+## Phase 04 – Aperture Mechanics
+
+- Interactive 6-blade **iris shutter** that smoothly opens when level objectives are complete.
+- **Aperture rotation** (`Q` / `E` keys) with live target notch (amber) vs. player alignment notch (cyan/emerald).
+- **Alignment detection** and **exposure timing** meter (`0% → 100%`) displayed both on the canvas and in the HUD (`APERTURE` readout).
+- Accurate **silhouette capture** triggers only when both alignment and exposure conditions are satisfied.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

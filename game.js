@@ -232,6 +232,7 @@
     hudLevel: document.getElementById("hud-level"),
     hudObjective: document.getElementById("hud-objective"),
     hudObstacles: document.getElementById("hud-obstacles"),
+    hudAperture: document.getElementById("hud-aperture"),
     hudLives: document.getElementById("hud-lives"),
     touchControls: document.getElementById("touch-controls"),
     levelSelectGrid: document.getElementById("level-select-grid"),
@@ -279,6 +280,15 @@
     pulseTimer: 0,
     pulseCooldown: 0,
     accumulator: 0,
+    aperture: {
+      angle: 0,
+      targetAngle: Math.PI / 4,
+      irisOpen: 0.25,
+      exposure: 0,
+      aligned: false,
+      capturing: false,
+      captured: false,
+    },
     player: {
       x: 86,
       y: 470,
@@ -299,6 +309,9 @@
       down: false,
       left: false,
       right: false,
+      rotateLeft: false,
+      rotateRight: false,
+      capture: false,
       pointerActive: false,
       pointerX: 0,
       pointerY: 0,
@@ -385,6 +398,15 @@
     if (resetLives) engine.lives = 3;
 
     engine.accumulator = 0;
+    engine.aperture = {
+      angle: 0,
+      targetAngle: ((safeIdx * 0.65) % (Math.PI * 2)),
+      irisOpen: 0.25,
+      exposure: 0,
+      aligned: false,
+      capturing: false,
+      captured: false,
+    };
     engine.player = {
       x: engine.level.spawn.x,
       y: engine.level.spawn.y,
@@ -443,6 +465,19 @@
     dom.hudObstacles.textContent = engine.level.obstacleTypes
       .map((t) => OBSTACLE_LABELS[t] || t)
       .join(" + ");
+    if (dom.hudAperture) {
+      const unlocked = engine.cores.every((c) => c.collected) && engine.seals.every((s) => s.active);
+      if (!unlocked) {
+        dom.hudAperture.textContent = "LOCKED";
+      } else if (engine.aperture.captured) {
+        dom.hudAperture.textContent = "CAPTURED";
+      } else if (engine.aperture.aligned) {
+        const pct = Math.round(engine.aperture.exposure * 100);
+        dom.hudAperture.textContent = `ALIGNED ${pct}%`;
+      } else {
+        dom.hudAperture.textContent = "ROTATE Q/E";
+      }
+    }
     dom.hudLives.textContent = `${engine.lives}`;
   }
 
@@ -482,7 +517,12 @@
       if (code === "KeyS" || code === "ArrowDown") engine.input.down = true;
       if (code === "KeyA" || code === "ArrowLeft") engine.input.left = true;
       if (code === "KeyD" || code === "ArrowRight") engine.input.right = true;
-      if (code === "ShiftLeft" || code === "ShiftRight" || code === "KeyE") triggerPulse();
+      if (code === "KeyQ") engine.input.rotateLeft = true;
+      if (code === "KeyE") engine.input.rotateRight = true;
+      if (code === "ShiftLeft" || code === "ShiftRight") {
+        engine.input.capture = true;
+        triggerPulse();
+      }
       if (code === "KeyP" || code === "Escape") {
         if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
         else if (engine.state === GameState.PAUSED) setState(GameState.PLAYING);
@@ -495,6 +535,9 @@
       if (code === "KeyS" || code === "ArrowDown") engine.input.down = false;
       if (code === "KeyA" || code === "ArrowLeft") engine.input.left = false;
       if (code === "KeyD" || code === "ArrowRight") engine.input.right = false;
+      if (code === "KeyQ") engine.input.rotateLeft = false;
+      if (code === "KeyE") engine.input.rotateRight = false;
+      if (code === "ShiftLeft" || code === "ShiftRight") engine.input.capture = false;
     });
 
     // Touch / pointer drag steering directly on the canvas
@@ -839,21 +882,56 @@
       }
     }
 
-    if (hudDirty) updateHud();
-
-    // Check Aperture exit unlock
+    // Check Aperture mechanics: rotation, alignment, exposure timing & silhouette capture
     const allCores = engine.cores.every((c) => c.collected);
     const allSeals = engine.seals.every((s) => s.active);
-    if (allCores && allSeals) {
-      const ap = engine.level.aperture;
-      if (Math.hypot(engine.player.x - ap.x, engine.player.y - ap.y) < engine.player.r + ap.r) {
-        if (engine.levelIndex + 1 >= LEVELS.length) {
-          setState(GameState.VICTORY);
-        } else {
-          setState(GameState.LEVEL_COMPLETE);
-        }
+    const unlocked = allCores && allSeals;
+    const apState = engine.aperture;
+    const ap = engine.level.aperture;
+
+    // Interactive aperture rotation (Q / E keys)
+    const rotSpeed = 1.9;
+    if (engine.input.rotateLeft) apState.angle -= rotSpeed * dt;
+    if (engine.input.rotateRight) apState.angle += rotSpeed * dt;
+    apState.angle = ((apState.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+    // Smooth iris shutter opening based on unlock state
+    const targetIris = unlocked ? (apState.aligned ? 0.92 : 0.62) : 0.22;
+    apState.irisOpen += (targetIris - apState.irisOpen) * Math.min(1, dt * 6);
+
+    // Angular alignment detection (within ±0.35 rad tolerance)
+    let angleDiff = Math.abs(apState.angle - apState.targetAngle);
+    if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
+    apState.aligned = unlocked && angleDiff < 0.35;
+
+    const distToAp = Math.hypot(engine.player.x - ap.x, engine.player.y - ap.y);
+    const inRange = distToAp < engine.player.r + ap.r + 18;
+
+    // Exposure builds ONLY when unlocked, aligned, and in capture range
+    if (unlocked && apState.aligned && inRange) {
+      apState.capturing = true;
+      apState.exposure = Math.min(1, apState.exposure + dt * 0.85);
+      hudDirty = true;
+    } else {
+      apState.capturing = false;
+      if (apState.exposure > 0) {
+        apState.exposure = Math.max(0, apState.exposure - dt * 0.6);
+        hudDirty = true;
       }
     }
+
+    // Accurate silhouette capture occurs ONLY when both alignment and exposure are satisfied
+    if (unlocked && apState.aligned && apState.exposure >= 1 && !apState.captured) {
+      apState.captured = true;
+      updateHud();
+      if (engine.levelIndex + 1 >= LEVELS.length) {
+        setState(GameState.VICTORY);
+      } else {
+        setState(GameState.LEVEL_COMPLETE);
+      }
+    }
+
+    if (hudDirty) updateHud();
   }
 
   // ========================================================================
@@ -1065,22 +1143,67 @@
       ctx.restore();
     }
 
-    // Aperture Exit
+    // Interactive Iris Shutter Aperture Exit with rotation, alignment & exposure ring
     const ap = lvl.aperture;
+    const apState = engine.aperture;
     const unlocked = engine.cores.every((c) => c.collected) && engine.seals.every((s) => s.active);
     ctx.save();
+    ctx.translate(ap.x, ap.y);
+
+    // Outer ambient glow
+    const apGlow = ctx.createRadialGradient(0, 0, ap.r * 0.4, 0, 0, ap.r + 22);
+    apGlow.addColorStop(0, unlocked ? "rgba(103, 232, 249, 0.35)" : "rgba(148, 163, 184, 0.12)");
+    apGlow.addColorStop(1, "rgba(103, 232, 249, 0)");
+    ctx.fillStyle = apGlow;
     ctx.beginPath();
-    ctx.arc(ap.x, ap.y, ap.r + (unlocked ? Math.sin(engine.elapsed * 6) * 3 : 0), 0, Math.PI * 2);
-    ctx.fillStyle = unlocked ? "rgba(103, 232, 249, 0.25)" : "rgba(148, 163, 184, 0.1)";
+    ctx.arc(0, 0, ap.r + 22, 0, Math.PI * 2);
     ctx.fill();
+
+    // Iris shutter blades (6 rotating segments)
+    const blades = 6;
+    const innerR = ap.r * (0.25 + apState.irisOpen * 0.58);
+    ctx.strokeStyle = unlocked ? (apState.aligned ? "#34d399" : "#67e8f9") : "rgba(148, 163, 184, 0.5)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < blades; i++) {
+      const a = apState.angle + (i * Math.PI * 2) / blades;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+      ctx.lineTo(Math.cos(a + 0.45) * ap.r, Math.sin(a + 0.45) * ap.r);
+      ctx.stroke();
+    }
+
+    // Target alignment notch (amber) vs player notch (cyan/green)
+    ctx.strokeStyle = "#fbbf24";
     ctx.lineWidth = 3;
-    ctx.strokeStyle = unlocked ? "#67e8f9" : "rgba(148, 163, 184, 0.45)";
+    ctx.beginPath();
+    ctx.arc(0, 0, ap.r + 6, apState.targetAngle - 0.18, apState.targetAngle + 0.18);
     ctx.stroke();
+
+    ctx.strokeStyle = apState.aligned ? "#34d399" : "#67e8f9";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, ap.r + 11, apState.angle - 0.15, apState.angle + 0.15);
+    ctx.stroke();
+
+    // Exposure progress ring
+    if (apState.exposure > 0) {
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, ap.r + 16, -Math.PI / 2, -Math.PI / 2 + apState.exposure * Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Core label
     ctx.fillStyle = unlocked ? "#e0f2fe" : "#94a3b8";
-    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.font = "700 9px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(unlocked ? "OPEN" : "LOCKED", ap.x, ap.y);
+    ctx.fillText(
+      !unlocked ? "LOCKED" : apState.aligned ? `${Math.round(apState.exposure * 100)}%` : "ALIGN",
+      0,
+      0
+    );
     ctx.restore();
 
     // Player Probe
