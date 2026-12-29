@@ -64,6 +64,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Rebuilt Level 02 as **Shiver Pass** with narrower platforms, mid-level checkpoints, additional objectives (`1 Seal + 4 Cryo-Cores`), and higher aperture exposure pressure.
 - Enforces **exactly two obstacle types**: **Moving Shearing Snow Cornices** and the **3-second Trailing Shadow**.
 
+## Phase 08 – Level 03: Crystal Veil
+
+- Rebuilt Level 03 as **Crystal Veil** with a crystal cavern palette, elevated challenging platforms, mid-level checkpoints, and aperture objectives (`2 Seals + 3 Cryo-Cores`).
+- Enforces **exactly two obstacle types**: **Rotating Crystal Barriers** and the **3-second Trailing Shadow**.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

@@ -36,6 +36,7 @@
   const OBSTACLE_LABELS = Object.freeze({
     crevasse_gap: "Crevasse Gap",
     snow_cornice: "Shearing Snow Cornice",
+    crystal_barrier: "Rotating Crystal Barrier",
     trailing_shadow: "3s Trailing Shadow",
     ice_wall: "Ice Wall",
     wind_gust: "Wind Gust",
@@ -122,34 +123,37 @@
     },
     {
       id: 3,
-      name: "Fracture Corridor",
+      name: "Crystal Veil",
       difficulty: 3,
-      palette: { top: "#0d213d", bottom: "#050f20", accent: "#7dd3fc" },
-      obstacleTypes: ["moving_glacier", "frost_vent"],
+      palette: { top: "#121b46", bottom: "#060b20", accent: "#c084fc" },
+      obstacleTypes: ["crystal_barrier", "trailing_shadow"],
       objective: { cores: 3, seals: 2, label: "2 Seals + 3 Cores" },
-      spawn: { x: 84, y: 470 },
-      aperture: { x: 876, y: 270, r: 30 },
+      spawn: { x: 76, y: 470 },
+      aperture: { x: 874, y: 170, r: 30 },
       platforms: [
-        { x: 150, y: 420, w: 170, h: 16 },
-        { x: 380, y: 330, w: 160, h: 16 },
-        { x: 590, y: 240, w: 150, h: 16 },
-        { x: 780, y: 315, w: 140, h: 16 },
+        { x: 130, y: 418, w: 120, h: 16 },
+        { x: 310, y: 342, w: 120, h: 16 },
+        { x: 495, y: 265, w: 120, h: 16 },
+        { x: 685, y: 215, w: 120, h: 16 },
+        { x: 805, y: 215, w: 115, h: 16 },
+      ],
+      checkpoints: [
+        { x: 370, y: 342 },
+        { x: 745, y: 215 },
       ],
       cores: [
-        { x: 235, y: 378 },
-        { x: 460, y: 288 },
-        { x: 665, y: 198 },
+        { x: 190, y: 376 },
+        { x: 555, y: 222 },
+        { x: 745, y: 172 },
       ],
       seals: [
-        { x: 260, y: 470 },
+        { x: 370, y: 470 },
         { x: 680, y: 470 },
       ],
       obstacles: [
-        { type: "moving_glacier", x: 335, y: 220, w: 34, h: 120, axis: "y", range: 110, speed: 1.35, phase: 0 },
-        { type: "moving_glacier", x: 545, y: 260, w: 34, h: 120, axis: "y", range: 120, speed: 1.65, phase: 1.5 },
-        { type: "frost_vent", x: 190, y: 454, w: 58, h: 58, period: 3.0, activeDuration: 1.2, phase: 0.4 },
-        { type: "frost_vent", x: 440, y: 454, w: 58, h: 58, period: 2.6, activeDuration: 1.15, phase: 1.3 },
-        { type: "frost_vent", x: 720, y: 454, w: 58, h: 58, period: 2.8, activeDuration: 1.2, phase: 2.1 },
+        { type: "crystal_barrier", x: 310, y: 255, beamLength: 96, speed: 1.15, phase: 0 },
+        { type: "crystal_barrier", x: 615, y: 310, beamLength: 108, speed: -1.35, phase: 1.1 },
+        { type: "trailing_shadow", delay: 3.0 },
       ],
     },
     {
@@ -802,6 +806,23 @@
           }
           break;
         }
+        case "crystal_barrier": {
+          o.angle = engine.elapsed * o.speed + (o.phase || 0);
+          const bx = o.x + Math.cos(o.angle) * o.beamLength;
+          const by = o.y + Math.sin(o.angle) * o.beamLength;
+          const segDx = bx - o.x;
+          const segDy = by - o.y;
+          const t = Math.max(
+            0,
+            Math.min(1, ((engine.player.x - o.x) * segDx + (engine.player.y - o.y) * segDy) / (segDx * segDx + segDy * segDy))
+          );
+          const px = o.x + t * segDx;
+          const py = o.y + t * segDy;
+          if (Math.hypot(engine.player.x - px, engine.player.y - py) < engine.player.r + 5) {
+            damagePlayer();
+          }
+          break;
+        }
         case "cryo_prism": {
           o.angle = engine.elapsed * o.speed + (o.phase || 0);
           const bx = o.x + Math.cos(o.angle) * o.beamLength;
@@ -1443,6 +1464,22 @@
         ctx.fillRect(o.x, o.y, o.w, o.h);
         ctx.strokeRect(o.x, o.y, o.w, o.h);
         break;
+      case "crystal_barrier": {
+        const bx = o.x + Math.cos(o.angle) * o.beamLength;
+        const by = o.y + Math.sin(o.angle) * o.beamLength;
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.9)";
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.fillStyle = "#f3e8ff";
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
       case "cryo_prism": {
         const bx = o.x + Math.cos(o.angle) * o.beamLength;
         const by = o.y + Math.sin(o.angle) * o.beamLength;
