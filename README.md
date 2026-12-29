@@ -90,6 +90,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Added instant restart hotkey (`R`) during gameplay/pause that resets temporary level data (shadow, hazards, cores, seals, checkpoints, exposure) while preserving permanent progress.
 - Added completion checkmarks (`✓`) to the menu level selector.
 
+## Phase 13 – Premium Arctic Interface & Feedback
+
+- Added glowing **Integrity pips** (`●●●`) for clear health/retry feedback.
+- Added a live **Exposure timing bar** beneath the `APERTURE` HUD readout.
+- Added a persistent **Progress Summary** (`Chambers Cleared • Achievements • Captures`) on the main menu panel.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

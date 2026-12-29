@@ -24,10 +24,11 @@
       <div class="hud-group">
         <span class="hud-label">APERTURE</span>
         <span id="hud-aperture" class="hud-value">LOCKED</span>
+        <div class="hud-meter" aria-hidden="true"><div id="hud-exposure-bar" class="hud-meter-fill"></div></div>
       </div>
       <div class="hud-group">
         <span class="hud-label">INTEGRITY</span>
-        <span id="hud-lives" class="hud-value">3</span>
+        <span id="hud-lives" class="hud-value lives-pips">●●●</span>
       </div>
       <div class="hud-actions">
         <button id="btn-pause" type="button" class="icon-btn" aria-label="Pause game">II</button>
@@ -48,6 +49,7 @@
             <strong>two distinct obstacle systems</strong> with increasing difficulty.
           </p>
           <div class="level-strip" id="level-select-grid" aria-label="Select level"></div>
+          <p id="menu-progress" class="progress-summary">0 / 5 Chambers Cleared • 0 Achievements</p>
           <div class="panel-actions">
             <button id="btn-play" type="button" class="primary-btn">BEGIN EXPEDITION</button>
           </div>

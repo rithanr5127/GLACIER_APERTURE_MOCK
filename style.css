@@ -76,6 +76,36 @@ body {
   white-space: nowrap;
 }
 
+.hud-meter {
+  width: 88px;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.hud-meter-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), #34d399);
+  transition: width 80ms linear;
+}
+
+.lives-pips {
+  letter-spacing: 0.18em;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 10px rgba(103, 232, 249, 0.45);
+}
+
+.progress-summary {
+  margin: 0 0 1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent-cyan);
+}
+
 .hud-actions {
   display: flex;
   gap: 0.4rem;

@@ -293,7 +293,9 @@
     hudObjective: document.getElementById("hud-objective"),
     hudObstacles: document.getElementById("hud-obstacles"),
     hudAperture: document.getElementById("hud-aperture"),
+    hudExposureBar: document.getElementById("hud-exposure-bar"),
     hudLives: document.getElementById("hud-lives"),
+    menuProgress: document.getElementById("menu-progress"),
     touchControls: document.getElementById("touch-controls"),
     levelSelectGrid: document.getElementById("level-select-grid"),
     overlays: {
@@ -429,6 +431,12 @@
       });
       dom.levelSelectGrid.appendChild(btn);
     });
+    if (dom.menuProgress) {
+      const done = engine.progress.completedLevels.length;
+      const ach = engine.progress.achievements.length;
+      const caps = engine.progress.stats.totalCaptures;
+      dom.menuProgress.textContent = `${done} / ${LEVELS.length} Chambers Cleared • ${ach} Achievements • ${caps} Captures`;
+    }
   }
 
   function setState(nextState) {
@@ -557,7 +565,12 @@
         dom.hudAperture.textContent = "ROTATE Q/E";
       }
     }
-    dom.hudLives.textContent = `${engine.lives}`;
+    if (dom.hudExposureBar) {
+      dom.hudExposureBar.style.width = `${Math.round(engine.aperture.exposure * 100)}%`;
+    }
+    const maxLives = 3;
+    dom.hudLives.textContent =
+      "●".repeat(Math.max(0, engine.lives)) + "○".repeat(Math.max(0, maxLives - engine.lives));
   }
 
   function triggerPulse() {
