@@ -59,6 +59,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Enforces **exactly two obstacle types**: **Crevasse Gaps** and the **3-second Trailing Shadow**.
 - Touching a checkpoint activates its beacon and updates the respawn location.
 
+## Phase 07 – Level 02: Shiver Pass
+
+- Rebuilt Level 02 as **Shiver Pass** with narrower platforms, mid-level checkpoints, additional objectives (`1 Seal + 4 Cryo-Cores`), and higher aperture exposure pressure.
+- Enforces **exactly two obstacle types**: **Moving Shearing Snow Cornices** and the **3-second Trailing Shadow**.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

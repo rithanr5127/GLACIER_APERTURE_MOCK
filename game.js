@@ -35,6 +35,7 @@
   // Obstacle type metadata (for HUD display and level validation)
   const OBSTACLE_LABELS = Object.freeze({
     crevasse_gap: "Crevasse Gap",
+    snow_cornice: "Shearing Snow Cornice",
     trailing_shadow: "3s Trailing Shadow",
     ice_wall: "Ice Wall",
     wind_gust: "Wind Gust",
@@ -87,32 +88,36 @@
     },
     {
       id: 2,
-      name: "Shattered Drift",
+      name: "Shiver Pass",
       difficulty: 2,
       palette: { top: "#0a2540", bottom: "#051424", accent: "#38bdf8" },
-      obstacleTypes: ["falling_icicle", "slip_patch"],
-      objective: { cores: 4, seals: 0, label: "4 Cryo-Cores" },
-      spawn: { x: 86, y: 470 },
-      aperture: { x: 874, y: 140, r: 30 },
+      obstacleTypes: ["snow_cornice", "trailing_shadow"],
+      objective: { cores: 4, seals: 1, label: "1 Seal + 4 Cores" },
+      spawn: { x: 76, y: 470 },
+      aperture: { x: 874, y: 150, r: 30 },
       platforms: [
-        { x: 150, y: 420, w: 190, h: 16 },
-        { x: 380, y: 350, w: 180, h: 16 },
-        { x: 600, y: 270, w: 180, h: 16 },
-        { x: 780, y: 190, w: 140, h: 16 },
+        { x: 140, y: 418, w: 120, h: 16 },
+        { x: 325, y: 345, w: 115, h: 16 },
+        { x: 515, y: 272, w: 110, h: 16 },
+        { x: 705, y: 205, w: 110, h: 16 },
+        { x: 805, y: 195, w: 115, h: 16 },
+      ],
+      checkpoints: [
+        { x: 382, y: 345 },
+        { x: 760, y: 205 },
       ],
       cores: [
-        { x: 240, y: 378 },
-        { x: 470, y: 308 },
-        { x: 685, y: 228 },
-        { x: 430, y: 470 },
+        { x: 200, y: 376 },
+        { x: 382, y: 302 },
+        { x: 570, y: 230 },
+        { x: 760, y: 162 },
       ],
-      seals: [],
+      seals: [{ x: 465, y: 470 }],
       obstacles: [
-        { type: "slip_patch", x: 170, y: 404, w: 150, h: 16 },
-        { type: "slip_patch", x: 520, y: 496, w: 240, h: 16 },
-        { type: "falling_icicle", x: 290, y: 60, r: 16, speed: 190, interval: 2.2, phase: 0.2 },
-        { type: "falling_icicle", x: 510, y: 60, r: 16, speed: 220, interval: 1.9, phase: 0.9 },
-        { type: "falling_icicle", x: 710, y: 60, r: 16, speed: 240, interval: 1.7, phase: 0.5 },
+        { type: "snow_cornice", x: 250, y: 295, w: 72, h: 20, range: 65, speed: 1.5, phase: 0 },
+        { type: "snow_cornice", x: 495, y: 220, w: 72, h: 20, range: 78, speed: 1.85, phase: 1.2 },
+        { type: "snow_cornice", x: 640, y: 365, w: 80, h: 20, range: 85, speed: 1.65, phase: 2.1 },
+        { type: "trailing_shadow", delay: 3.0 },
       ],
     },
     {
@@ -779,6 +784,12 @@
           }
           break;
         }
+        case "snow_cornice":
+          o.x = o.baseX + Math.sin(engine.elapsed * o.speed + o.phase) * o.range;
+          if (circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)) {
+            damagePlayer();
+          }
+          break;
         case "moving_glacier":
           o.y = o.baseY + Math.sin(engine.elapsed * o.speed + o.phase) * o.range;
           resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
@@ -1404,6 +1415,19 @@
         ctx.lineTo(o.x, o.dropY + o.r * 1.15);
         ctx.closePath();
         ctx.fill();
+        break;
+      case "snow_cornice":
+        ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y);
+        ctx.lineTo(o.x + o.w, o.y);
+        ctx.lineTo(o.x + o.w - 10, o.y + o.h);
+        ctx.lineTo(o.x + 10, o.y + o.h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         break;
       case "moving_glacier":
         ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
