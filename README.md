@@ -1,0 +1,31 @@
+# GLACIER APERTURE
+
+A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS, and vanilla JavaScript** (`index.html`, `style.css`, `game.js`).
+
+## Project Development Rules
+
+- **Allowed files:** `index.html`, `style.css`, `game.js` for the game, and `README.md` for documentation.
+- **Incremental phases:** Every phase builds on the previous phase without deleting, replacing, or breaking completed functionality.
+- **Level structure:** Every level contains **exactly two obstacle types**, with unique layouts, objectives, and increasing difficulty.
+- **Quality:** Tested every phase with responsive Windows/desktop and mobile support, committed separately per phase.
+
+## Phase 01 – Project Foundation
+
+- Clean state machine: `BOOT`, `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, `GAME_OVER`, `VICTORY`.
+- Configuration-driven **five-level architecture** with startup validation enforcing exactly two obstacle types per level.
+- Responsive `devicePixelRatio` Canvas scaling (`960 × 540` logical 16:9 viewport).
+- Reliable initialization with desktop keyboard controls (WASD / Arrows, Space for Pulse, P/Esc to Pause) and mobile touch controls (pointer drag + D-pad + Pulse button).
+
+### Five-Level Plan
+
+| Level | Name | Obstacle Types (Exactly 2) | Objective |
+| --- | --- | --- | --- |
+| 1 | Frostline Entry | Ice Wall + Wind Gust | 3 Cryo-Cores |
+| 2 | Shattered Drift | Falling Icicle + Slip Patch | 4 Cryo-Cores |
+| 3 | Fracture Corridor | Moving Glacier + Frost Vent | 2 Seals + 3 Cryo-Cores |
+| 4 | Mirror Abyss | Cryo Prism + Cracking Floe | 5 Cryo-Cores |
+| 5 | Core Aperture | Vortex Well + Shifting Gate | 3 Seals + 5 Cryo-Cores |
+
+## Running Locally
+
+Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

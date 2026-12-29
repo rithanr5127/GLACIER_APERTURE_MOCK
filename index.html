@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GLACIER APERTURE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" class="hud hidden" aria-label="Game status">
+      <div class="hud-group">
+        <span class="hud-label">LEVEL</span>
+        <span id="hud-level" class="hud-value">1 / 5</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">OBJECTIVE</span>
+        <span id="hud-objective" class="hud-value">0 / 3 Cores</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">OBSTACLES</span>
+        <span id="hud-obstacles" class="hud-value">—</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">INTEGRITY</span>
+        <span id="hud-lives" class="hud-value">3</span>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-pause" type="button" class="icon-btn" aria-label="Pause game">II</button>
+        <button id="btn-restart" type="button" class="icon-btn" aria-label="Restart level">↻</button>
+      </div>
+    </header>
+
+    <main id="stage">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Glacier Aperture game canvas"></canvas>
+
+      <!-- Title / Menu Overlay -->
+      <section id="overlay-menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="panel">
+          <p class="eyebrow">PHASE 01 • FOUNDATION</p>
+          <h1 id="menu-title">GLACIER<br /><span>APERTURE</span></h1>
+          <p class="subtitle">
+            Guide the probe through five subterranean ice chambers. Each vault pairs
+            <strong>two distinct obstacle systems</strong> with increasing difficulty.
+          </p>
+          <div class="level-strip" id="level-select-grid" aria-label="Select level"></div>
+          <div class="panel-actions">
+            <button id="btn-play" type="button" class="primary-btn">BEGIN EXPEDITION</button>
+          </div>
+          <p class="controls-hint">
+            Desktop: WASD / Arrows to move • Space for Pulse • P to pause<br />
+            Mobile: Drag anywhere on canvas or use the touch controls
+          </p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="panel compact">
+          <p class="eyebrow">SYSTEM PAUSED</p>
+          <h2 id="pause-title">HOLD POSITION</h2>
+          <p id="pause-meta" class="subtitle"></p>
+          <div class="panel-actions stacked">
+            <button id="btn-resume" type="button" class="primary-btn">RESUME</button>
+            <button id="btn-pause-restart" type="button" class="secondary-btn">RESTART LEVEL</button>
+            <button id="btn-menu" type="button" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="overlay-level-complete" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+        <div class="panel compact">
+          <p class="eyebrow">APERTURE BREACHED</p>
+          <h2 id="complete-title">LEVEL COMPLETE</h2>
+          <p id="complete-meta" class="subtitle"></p>
+          <div class="panel-actions stacked">
+            <button id="btn-next-level" type="button" class="primary-btn">NEXT CHAMBER</button>
+            <button id="btn-complete-menu" type="button" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+        <div class="panel compact">
+          <p class="eyebrow">SIGNAL LOST</p>
+          <h2 id="gameover-title">HULL BREACHED</h2>
+          <p id="gameover-meta" class="subtitle"></p>
+          <div class="panel-actions stacked">
+            <button id="btn-retry" type="button" class="primary-btn">RETRY LEVEL</button>
+            <button id="btn-gameover-menu" type="button" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+        <div class="panel compact">
+          <p class="eyebrow">EXPEDITION COMPLETE</p>
+          <h2 id="victory-title">CORE APERTURE CLEARED</h2>
+          <p id="victory-meta" class="subtitle">
+            All five glacial vaults stabilized. The horizon opens beyond the ice.
+          </p>
+          <div class="panel-actions stacked">
+            <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
+            <button id="btn-victory-menu" type="button" class="secondary-btn">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+      <div id="dpad" class="dpad">
+        <button type="button" class="dpad-btn up" data-dir="up" aria-label="Move up">▲</button>
+        <button type="button" class="dpad-btn left" data-dir="left" aria-label="Move left">◀</button>
+        <button type="button" class="dpad-btn down" data-dir="down" aria-label="Move down">▼</button>
+        <button type="button" class="dpad-btn right" data-dir="right" aria-label="Move right">▶</button>
+      </div>
+      <button id="btn-pulse-touch" type="button" class="pulse-btn" aria-label="Aperture pulse">PULSE</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

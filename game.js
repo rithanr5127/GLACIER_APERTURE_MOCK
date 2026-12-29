@@ -1,0 +1,1011 @@
+/* ==========================================================================
+   GLACIER APERTURE — Phase 01: Project Foundation
+   Single-file engine with configuration-driven 5-level architecture,
+   clean game state machine, responsive DPR Canvas scaling, and reliable init.
+   Each level defines EXACTLY two obstacle types.
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  // Logical coordinate system (16:9)
+  const WORLD_WIDTH = 960;
+  const WORLD_HEIGHT = 540;
+  const MAX_DT = 0.05; // Clamp frame delta to prevent tunneling
+
+  // Clean Game States
+  const GameState = Object.freeze({
+    BOOT: "BOOT",
+    MENU: "MENU",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY",
+  });
+
+  // Obstacle type metadata (for HUD display and level validation)
+  const OBSTACLE_LABELS = Object.freeze({
+    ice_wall: "Ice Wall",
+    wind_gust: "Wind Gust",
+    falling_icicle: "Falling Icicle",
+    slip_patch: "Slip Patch",
+    moving_glacier: "Moving Glacier",
+    frost_vent: "Frost Vent",
+    cryo_prism: "Cryo Prism",
+    cracking_floe: "Cracking Floe",
+    vortex_well: "Vortex Well",
+    shifting_gate: "Shifting Gate",
+  });
+
+  // ========================================================================
+  // FIVE-LEVEL CONFIGURATION ARCHITECTURE
+  // Rule: Every level has EXACTLY two obstacle types, unique layout,
+  //       distinct objective, and increasing difficulty.
+  // ========================================================================
+  const LEVELS = Object.freeze([
+    {
+      id: 1,
+      name: "Frostline Entry",
+      difficulty: 1,
+      palette: { top: "#082038", bottom: "#04111e", accent: "#67e8f9" },
+      obstacleTypes: ["ice_wall", "wind_gust"],
+      objective: { cores: 3, seals: 0, label: "3 Cryo-Cores" },
+      spawn: { x: 86, y: 270 },
+      aperture: { x: 874, y: 270, r: 30 },
+      cores: [
+        { x: 260, y: 120 },
+        { x: 480, y: 270 },
+        { x: 700, y: 420 },
+      ],
+      seals: [],
+      obstacles: [
+        { type: "ice_wall", x: 310, y: 160, w: 32, h: 240 },
+        { type: "ice_wall", x: 618, y: 140, w: 32, h: 240 },
+        { type: "wind_gust", x: 180, y: 360, w: 110, h: 120, fx: 0, fy: -115 },
+        { type: "wind_gust", x: 420, y: 70, w: 120, h: 130, fx: 0, fy: 120 },
+      ],
+    },
+    {
+      id: 2,
+      name: "Shattered Drift",
+      difficulty: 2,
+      palette: { top: "#0a2540", bottom: "#051424", accent: "#38bdf8" },
+      obstacleTypes: ["falling_icicle", "slip_patch"],
+      objective: { cores: 4, seals: 0, label: "4 Cryo-Cores" },
+      spawn: { x: 86, y: 450 },
+      aperture: { x: 874, y: 100, r: 30 },
+      cores: [
+        { x: 240, y: 140 },
+        { x: 430, y: 410 },
+        { x: 620, y: 180 },
+        { x: 760, y: 390 },
+      ],
+      seals: [],
+      obstacles: [
+        { type: "slip_patch", x: 200, y: 260, w: 180, h: 120 },
+        { type: "slip_patch", x: 520, y: 210, w: 200, h: 140 },
+        { type: "falling_icicle", x: 290, y: 60, r: 16, speed: 190, interval: 2.2, phase: 0.2 },
+        { type: "falling_icicle", x: 510, y: 60, r: 16, speed: 220, interval: 1.9, phase: 0.9 },
+        { type: "falling_icicle", x: 710, y: 60, r: 16, speed: 240, interval: 1.7, phase: 0.5 },
+      ],
+    },
+    {
+      id: 3,
+      name: "Fracture Corridor",
+      difficulty: 3,
+      palette: { top: "#0d213d", bottom: "#050f20", accent: "#7dd3fc" },
+      obstacleTypes: ["moving_glacier", "frost_vent"],
+      objective: { cores: 3, seals: 2, label: "2 Seals + 3 Cores" },
+      spawn: { x: 84, y: 270 },
+      aperture: { x: 876, y: 270, r: 30 },
+      cores: [
+        { x: 300, y: 95 },
+        { x: 480, y: 445 },
+        { x: 690, y: 270 },
+      ],
+      seals: [
+        { x: 260, y: 430 },
+        { x: 680, y: 100 },
+      ],
+      obstacles: [
+        { type: "moving_glacier", x: 350, y: 170, w: 38, h: 130, axis: "y", range: 110, speed: 1.35, phase: 0 },
+        { type: "moving_glacier", x: 560, y: 240, w: 38, h: 130, axis: "y", range: 120, speed: 1.65, phase: 1.5 },
+        { type: "frost_vent", x: 210, y: 240, w: 68, h: 68, period: 3.0, activeDuration: 1.2, phase: 0.4 },
+        { type: "frost_vent", x: 455, y: 240, w: 68, h: 68, period: 2.6, activeDuration: 1.15, phase: 1.3 },
+        { type: "frost_vent", x: 740, y: 150, w: 68, h: 68, period: 2.8, activeDuration: 1.2, phase: 2.1 },
+      ],
+    },
+    {
+      id: 4,
+      name: "Mirror Abyss",
+      difficulty: 4,
+      palette: { top: "#101e3c", bottom: "#060c1a", accent: "#a5f3fc" },
+      obstacleTypes: ["cryo_prism", "cracking_floe"],
+      objective: { cores: 5, seals: 0, label: "5 Cryo-Cores" },
+      spawn: { x: 80, y: 100 },
+      aperture: { x: 874, y: 440, r: 30 },
+      cores: [
+        { x: 250, y: 420 },
+        { x: 410, y: 130 },
+        { x: 480, y: 270 },
+        { x: 640, y: 400 },
+        { x: 780, y: 140 },
+      ],
+      seals: [],
+      obstacles: [
+        { type: "cryo_prism", x: 330, y: 270, beamLength: 130, speed: 0.9, phase: 0 },
+        { type: "cryo_prism", x: 640, y: 210, beamLength: 135, speed: -1.1, phase: 1.0 },
+        { type: "cracking_floe", x: 180, y: 210, w: 92, h: 92 },
+        { type: "cracking_floe", x: 440, y: 360, w: 92, h: 92 },
+        { type: "cracking_floe", x: 710, y: 290, w: 92, h: 92 },
+      ],
+    },
+    {
+      id: 5,
+      name: "Core Aperture",
+      difficulty: 5,
+      palette: { top: "#141c38", bottom: "#050914", accent: "#22d3ee" },
+      obstacleTypes: ["vortex_well", "shifting_gate"],
+      objective: { cores: 5, seals: 3, label: "3 Seals + 5 Cores" },
+      spawn: { x: 76, y: 270 },
+      aperture: { x: 882, y: 270, r: 32 },
+      cores: [
+        { x: 220, y: 110 },
+        { x: 220, y: 430 },
+        { x: 480, y: 100 },
+        { x: 480, y: 440 },
+        { x: 730, y: 270 },
+      ],
+      seals: [
+        { x: 340, y: 270 },
+        { x: 590, y: 130 },
+        { x: 590, y: 410 },
+      ],
+      obstacles: [
+        { type: "vortex_well", x: 280, y: 270, r: 88, pull: 120 },
+        { type: "vortex_well", x: 600, y: 270, r: 96, pull: 145 },
+        { type: "shifting_gate", x: 420, y: 145, w: 28, h: 250, period: 3.4, openRatio: 0.45, phase: 0 },
+        { type: "shifting_gate", x: 790, y: 145, w: 28, h: 250, period: 2.8, openRatio: 0.42, phase: 1.4 },
+      ],
+    },
+  ]);
+
+  // Verify every level has EXACTLY two obstacle types
+  function validateLevelArchitecture() {
+    for (const lvl of LEVELS) {
+      const uniqueTypes = new Set(lvl.obstacleTypes);
+      if (uniqueTypes.size !== 2) {
+        throw new Error(`Level ${lvl.id} must define exactly 2 obstacle types; found ${uniqueTypes.size}`);
+      }
+      for (const obs of lvl.obstacles) {
+        if (!uniqueTypes.has(obs.type)) {
+          throw new Error(`Level ${lvl.id} contains undeclared obstacle type "${obs.type}"`);
+        }
+      }
+    }
+  }
+
+  // ========================================================================
+  // DOM REFERENCES
+  // ========================================================================
+  const dom = {
+    canvas: document.getElementById("game-canvas"),
+    stage: document.getElementById("stage"),
+    hud: document.getElementById("hud"),
+    hudLevel: document.getElementById("hud-level"),
+    hudObjective: document.getElementById("hud-objective"),
+    hudObstacles: document.getElementById("hud-obstacles"),
+    hudLives: document.getElementById("hud-lives"),
+    touchControls: document.getElementById("touch-controls"),
+    levelSelectGrid: document.getElementById("level-select-grid"),
+    overlays: {
+      [GameState.MENU]: document.getElementById("overlay-menu"),
+      [GameState.PAUSED]: document.getElementById("overlay-pause"),
+      [GameState.LEVEL_COMPLETE]: document.getElementById("overlay-level-complete"),
+      [GameState.GAME_OVER]: document.getElementById("overlay-gameover"),
+      [GameState.VICTORY]: document.getElementById("overlay-victory"),
+    },
+    pauseMeta: document.getElementById("pause-meta"),
+    completeMeta: document.getElementById("complete-meta"),
+    gameoverMeta: document.getElementById("gameover-meta"),
+    btnPlay: document.getElementById("btn-play"),
+    btnPause: document.getElementById("btn-pause"),
+    btnRestart: document.getElementById("btn-restart"),
+    btnResume: document.getElementById("btn-resume"),
+    btnPauseRestart: document.getElementById("btn-pause-restart"),
+    btnMenu: document.getElementById("btn-menu"),
+    btnNextLevel: document.getElementById("btn-next-level"),
+    btnCompleteMenu: document.getElementById("btn-complete-menu"),
+    btnRetry: document.getElementById("btn-retry"),
+    btnGameoverMenu: document.getElementById("btn-gameover-menu"),
+    btnPlayAgain: document.getElementById("btn-play-again"),
+    btnVictoryMenu: document.getElementById("btn-victory-menu"),
+    btnPulseTouch: document.getElementById("btn-pulse-touch"),
+  };
+
+  // ========================================================================
+  // GAME ENGINE STATE
+  // ========================================================================
+  const engine = {
+    ctx: null,
+    state: GameState.BOOT,
+    selectedLevelIndex: 0,
+    levelIndex: 0,
+    level: null,
+    lives: 3,
+    elapsed: 0,
+    lastTimestamp: 0,
+    rafId: null,
+    isTouchDevice: false,
+    renderScale: 1,
+    invulnTimer: 0,
+    pulseTimer: 0,
+    pulseCooldown: 0,
+    player: { x: 86, y: 270, vx: 0, vy: 0, r: 14 },
+    cores: [],
+    seals: [],
+    obstacles: [],
+    particles: [],
+    input: {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      pointerActive: false,
+      pointerX: 0,
+      pointerY: 0,
+    },
+  };
+
+  // ========================================================================
+  // INITIALIZATION & RESPONSIVE CANVAS SCALING
+  // ========================================================================
+  function resizeCanvas() {
+    const stageRect = dom.stage.getBoundingClientRect();
+    const availW = Math.max(240, stageRect.width - 12);
+    const availH = Math.max(160, stageRect.height - 12);
+
+    const targetAspect = WORLD_WIDTH / WORLD_HEIGHT;
+    let cssW = availW;
+    let cssH = cssW / targetAspect;
+
+    if (cssH > availH) {
+      cssH = availH;
+      cssW = cssH * targetAspect;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dom.canvas.style.width = `${Math.floor(cssW)}px`;
+    dom.canvas.style.height = `${Math.floor(cssH)}px`;
+    dom.canvas.width = Math.floor(cssW * dpr);
+    dom.canvas.height = Math.floor(cssH * dpr);
+
+    engine.renderScale = (cssW * dpr) / WORLD_WIDTH;
+  }
+
+  function buildLevelSelector() {
+    dom.levelSelectGrid.innerHTML = "";
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-chip" + (idx === engine.selectedLevelIndex ? " active" : "");
+      btn.innerHTML = `L${lvl.id}<span>${lvl.name.split(" ")[0]}</span>`;
+      btn.title = `${lvl.name} — ${lvl.objective.label}`;
+      btn.addEventListener("click", () => {
+        engine.selectedLevelIndex = idx;
+        Array.from(dom.levelSelectGrid.children).forEach((el, i) => {
+          el.classList.toggle("active", i === idx);
+        });
+      });
+      dom.levelSelectGrid.appendChild(btn);
+    });
+  }
+
+  function setState(nextState) {
+    engine.state = nextState;
+
+    Object.entries(dom.overlays).forEach(([key, el]) => {
+      if (el) el.classList.toggle("hidden", key !== nextState);
+    });
+
+    const showHud = nextState === GameState.PLAYING || nextState === GameState.PAUSED;
+    dom.hud.classList.toggle("hidden", !showHud);
+
+    const showTouch = engine.isTouchDevice && nextState === GameState.PLAYING;
+    dom.touchControls.classList.toggle("hidden", !showTouch);
+    dom.touchControls.classList.toggle("active-touch", showTouch);
+
+    if (nextState === GameState.PAUSED && engine.level) {
+      dom.pauseMeta.textContent = `Level ${engine.level.id}: ${engine.level.name} — ${engine.level.objective.label}`;
+    } else if (nextState === GameState.LEVEL_COMPLETE && engine.level) {
+      dom.completeMeta.textContent = `${engine.level.name} cleared. Preparing next glacial chamber.`;
+    } else if (nextState === GameState.GAME_OVER && engine.level) {
+      dom.gameoverMeta.textContent = `Probe lost in Level ${engine.level.id}: ${engine.level.name}.`;
+    }
+
+    updateHud();
+  }
+
+  function loadLevel(index, resetLives = false) {
+    const safeIdx = Math.max(0, Math.min(LEVELS.length - 1, index));
+    engine.levelIndex = safeIdx;
+    engine.level = LEVELS[safeIdx];
+    engine.elapsed = 0;
+    engine.invulnTimer = 0.6;
+    engine.pulseTimer = 0;
+    engine.pulseCooldown = 0;
+    if (resetLives) engine.lives = 3;
+
+    engine.player = {
+      x: engine.level.spawn.x,
+      y: engine.level.spawn.y,
+      vx: 0,
+      vy: 0,
+      r: 14,
+    };
+
+    engine.cores = engine.level.cores.map((c) => ({ x: c.x, y: c.y, r: 11, collected: false }));
+    engine.seals = engine.level.seals.map((s) => ({ x: s.x, y: s.y, r: 16, active: false }));
+    engine.obstacles = engine.level.obstacles.map((o) => ({
+      ...o,
+      baseX: o.x,
+      baseY: o.y,
+      dropY: o.y,
+      cracked: false,
+      collapseTimer: 0,
+      collapsed: false,
+      active: false,
+      open: false,
+      angle: o.phase || 0,
+    }));
+
+    engine.particles = Array.from({ length: 28 }, () => ({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * WORLD_HEIGHT,
+      vx: -10 - Math.random() * 18,
+      vy: 8 + Math.random() * 16,
+      r: 1 + Math.random() * 2.2,
+      a: 0.2 + Math.random() * 0.45,
+    }));
+
+    updateHud();
+  }
+
+  function updateHud() {
+    if (!engine.level) return;
+    const collected = engine.cores.filter((c) => c.collected).length;
+    const activeSeals = engine.seals.filter((s) => s.active).length;
+
+    dom.hudLevel.textContent = `${engine.level.id} / ${LEVELS.length}`;
+    if (engine.seals.length > 0) {
+      dom.hudObjective.textContent = `${activeSeals}/${engine.seals.length} Seals • ${collected}/${engine.cores.length} Cores`;
+    } else {
+      dom.hudObjective.textContent = `${collected} / ${engine.cores.length} Cores`;
+    }
+    dom.hudObstacles.textContent = engine.level.obstacleTypes
+      .map((t) => OBSTACLE_LABELS[t] || t)
+      .join(" + ");
+    dom.hudLives.textContent = `${engine.lives}`;
+  }
+
+  function triggerPulse() {
+    if (engine.state !== GameState.PLAYING || engine.pulseCooldown > 0) return;
+    engine.pulseTimer = 0.35;
+    engine.pulseCooldown = 1.1;
+  }
+
+  function damagePlayer() {
+    if (engine.invulnTimer > 0) return;
+    engine.lives -= 1;
+    engine.invulnTimer = 1.2;
+    engine.player.x = engine.level.spawn.x;
+    engine.player.y = engine.level.spawn.y;
+    engine.player.vx = 0;
+    engine.player.vy = 0;
+    updateHud();
+    if (engine.lives <= 0) {
+      setState(GameState.GAME_OVER);
+    }
+  }
+
+  // ========================================================================
+  // INPUT HANDLING
+  // ========================================================================
+  function bindInputs() {
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+        e.preventDefault();
+      }
+      if (code === "KeyW" || code === "ArrowUp") engine.input.up = true;
+      if (code === "KeyS" || code === "ArrowDown") engine.input.down = true;
+      if (code === "KeyA" || code === "ArrowLeft") engine.input.left = true;
+      if (code === "KeyD" || code === "ArrowRight") engine.input.right = true;
+      if (code === "Space") triggerPulse();
+      if (code === "KeyP" || code === "Escape") {
+        if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
+        else if (engine.state === GameState.PAUSED) setState(GameState.PLAYING);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const code = e.code;
+      if (code === "KeyW" || code === "ArrowUp") engine.input.up = false;
+      if (code === "KeyS" || code === "ArrowDown") engine.input.down = false;
+      if (code === "KeyA" || code === "ArrowLeft") engine.input.left = false;
+      if (code === "KeyD" || code === "ArrowRight") engine.input.right = false;
+    });
+
+    // Touch / pointer drag steering directly on the canvas
+    const toWorld = (clientX, clientY) => {
+      const rect = dom.canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * WORLD_WIDTH,
+        y: ((clientY - rect.top) / rect.height) * WORLD_HEIGHT,
+      };
+    };
+
+    dom.canvas.addEventListener("pointerdown", (e) => {
+      if (engine.state !== GameState.PLAYING) return;
+      const pt = toWorld(e.clientX, e.clientY);
+      engine.input.pointerActive = true;
+      engine.input.pointerX = pt.x;
+      engine.input.pointerY = pt.y;
+    });
+
+    dom.canvas.addEventListener("pointermove", (e) => {
+      if (!engine.input.pointerActive || engine.state !== GameState.PLAYING) return;
+      const pt = toWorld(e.clientX, e.clientY);
+      engine.input.pointerX = pt.x;
+      engine.input.pointerY = pt.y;
+    });
+
+    window.addEventListener("pointerup", () => {
+      engine.input.pointerActive = false;
+    });
+
+    // D-pad buttons for mobile
+    document.querySelectorAll(".dpad-btn").forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const start = (e) => {
+        e.preventDefault();
+        engine.input[dir] = true;
+      };
+      const end = (e) => {
+        e.preventDefault();
+        engine.input[dir] = false;
+      };
+      btn.addEventListener("pointerdown", start);
+      btn.addEventListener("pointerup", end);
+      btn.addEventListener("pointerleave", end);
+      btn.addEventListener("pointercancel", end);
+    });
+
+    dom.btnPulseTouch.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      triggerPulse();
+    });
+  }
+
+  function bindButtons() {
+    dom.btnPlay.addEventListener("click", () => {
+      loadLevel(engine.selectedLevelIndex, true);
+      setState(GameState.PLAYING);
+    });
+    dom.btnPause.addEventListener("click", () => {
+      if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
+    });
+    dom.btnRestart.addEventListener("click", () => {
+      loadLevel(engine.levelIndex, false);
+      setState(GameState.PLAYING);
+    });
+    dom.btnResume.addEventListener("click", () => setState(GameState.PLAYING));
+    dom.btnPauseRestart.addEventListener("click", () => {
+      loadLevel(engine.levelIndex, false);
+      setState(GameState.PLAYING);
+    });
+    dom.btnMenu.addEventListener("click", () => setState(GameState.MENU));
+    dom.btnNextLevel.addEventListener("click", () => {
+      if (engine.levelIndex + 1 < LEVELS.length) {
+        loadLevel(engine.levelIndex + 1, false);
+        setState(GameState.PLAYING);
+      } else {
+        setState(GameState.VICTORY);
+      }
+    });
+    dom.btnCompleteMenu.addEventListener("click", () => setState(GameState.MENU));
+    dom.btnRetry.addEventListener("click", () => {
+      loadLevel(engine.levelIndex, true);
+      setState(GameState.PLAYING);
+    });
+    dom.btnGameoverMenu.addEventListener("click", () => setState(GameState.MENU));
+    dom.btnPlayAgain.addEventListener("click", () => {
+      loadLevel(0, true);
+      setState(GameState.PLAYING);
+    });
+    dom.btnVictoryMenu.addEventListener("click", () => setState(GameState.MENU));
+  }
+
+  // ========================================================================
+  // SIMULATION UPDATE
+  // ========================================================================
+  function circleRectOverlap(cx, cy, cr, rx, ry, rw, rh) {
+    const nx = Math.max(rx, Math.min(cx, rx + rw));
+    const ny = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - nx;
+    const dy = cy - ny;
+    return dx * dx + dy * dy < cr * cr;
+  }
+
+  function resolveCircleRect(p, rx, ry, rw, rh) {
+    const nx = Math.max(rx, Math.min(p.x, rx + rw));
+    const ny = Math.max(ry, Math.min(p.y, ry + rh));
+    const dx = p.x - nx;
+    const dy = p.y - ny;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < p.r * p.r) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = p.r - dist;
+      p.x += (dx / dist) * overlap;
+      p.y += (dy / dist) * overlap;
+    }
+  }
+
+  function update(dt) {
+    if (engine.state !== GameState.PLAYING || !engine.level) return;
+
+    engine.elapsed += dt;
+    if (engine.invulnTimer > 0) engine.invulnTimer = Math.max(0, engine.invulnTimer - dt);
+    if (engine.pulseTimer > 0) engine.pulseTimer = Math.max(0, engine.pulseTimer - dt);
+    if (engine.pulseCooldown > 0) engine.pulseCooldown = Math.max(0, engine.pulseCooldown - dt);
+
+    // Ambient snow particles
+    for (const pt of engine.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.x < -5) pt.x = WORLD_WIDTH + 5;
+      if (pt.y > WORLD_HEIGHT + 5) pt.y = -5;
+    }
+
+    // Input direction
+    let ix = 0;
+    let iy = 0;
+    if (engine.input.left) ix -= 1;
+    if (engine.input.right) ix += 1;
+    if (engine.input.up) iy -= 1;
+    if (engine.input.down) iy += 1;
+
+    if (ix === 0 && iy === 0 && engine.input.pointerActive) {
+      const dx = engine.input.pointerX - engine.player.x;
+      const dy = engine.input.pointerY - engine.player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 12) {
+        ix = dx / dist;
+        iy = dy / dist;
+      }
+    } else if (ix !== 0 && iy !== 0) {
+      const inv = 1 / Math.SQRT2;
+      ix *= inv;
+      iy *= inv;
+    }
+
+    // Detect if player is on a slip_patch
+    const onIce = engine.obstacles.some(
+      (o) =>
+        o.type === "slip_patch" &&
+        circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)
+    );
+
+    const accel = onIce ? 520 : 1250;
+    const drag = onIce ? 0.96 : 0.82;
+    const maxSpeed = onIce ? 300 : 235;
+
+    engine.player.vx = (engine.player.vx + ix * accel * dt) * Math.pow(drag, dt * 60);
+    engine.player.vy = (engine.player.vy + iy * accel * dt) * Math.pow(drag, dt * 60);
+
+    const spd = Math.hypot(engine.player.vx, engine.player.vy);
+    if (spd > maxSpeed) {
+      engine.player.vx = (engine.player.vx / spd) * maxSpeed;
+      engine.player.vy = (engine.player.vy / spd) * maxSpeed;
+    }
+
+    // Update obstacles and apply interactions
+    for (const o of engine.obstacles) {
+      switch (o.type) {
+        case "ice_wall":
+          resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
+          break;
+        case "wind_gust":
+          if (circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)) {
+            engine.player.vx += o.fx * dt * 2.4;
+            engine.player.vy += o.fy * dt * 2.4;
+          }
+          break;
+        case "falling_icicle": {
+          const cycle = (engine.elapsed + o.phase) % o.interval;
+          o.dropY = o.baseY + Math.min(WORLD_HEIGHT - 80, cycle * o.speed * 1.4);
+          if (Math.hypot(engine.player.x - o.x, engine.player.y - o.dropY) < engine.player.r + o.r * 0.8) {
+            damagePlayer();
+          }
+          break;
+        }
+        case "moving_glacier":
+          o.y = o.baseY + Math.sin(engine.elapsed * o.speed + o.phase) * o.range;
+          resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
+          break;
+        case "frost_vent": {
+          const t = (engine.elapsed + o.phase) % o.period;
+          o.active = t < o.activeDuration;
+          if (o.active && circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)) {
+            damagePlayer();
+          }
+          break;
+        }
+        case "cryo_prism": {
+          o.angle = engine.elapsed * o.speed + (o.phase || 0);
+          const bx = o.x + Math.cos(o.angle) * o.beamLength;
+          const by = o.y + Math.sin(o.angle) * o.beamLength;
+          const segDx = bx - o.x;
+          const segDy = by - o.y;
+          const t = Math.max(
+            0,
+            Math.min(1, ((engine.player.x - o.x) * segDx + (engine.player.y - o.y) * segDy) / (segDx * segDx + segDy * segDy))
+          );
+          const px = o.x + t * segDx;
+          const py = o.y + t * segDy;
+          if (Math.hypot(engine.player.x - px, engine.player.y - py) < engine.player.r + 4) {
+            damagePlayer();
+          }
+          break;
+        }
+        case "cracking_floe":
+          if (!o.collapsed) {
+            if (circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)) {
+              o.cracked = true;
+              o.collapseTimer += dt;
+              if (o.collapseTimer > 0.75) o.collapsed = true;
+            }
+          } else if (circleRectOverlap(engine.player.x, engine.player.y, engine.player.r * 0.6, o.x, o.y, o.w, o.h)) {
+            damagePlayer();
+          }
+          break;
+        case "vortex_well": {
+          const dx = o.x - engine.player.x;
+          const dy = o.y - engine.player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < o.r && dist > 1) {
+            const strength = (1 - dist / o.r) * o.pull;
+            engine.player.vx += (dx / dist) * strength * dt * 2.2;
+            engine.player.vy += (dy / dist) * strength * dt * 2.2;
+          }
+          if (dist < 18) damagePlayer();
+          break;
+        }
+        case "shifting_gate": {
+          const t = ((engine.elapsed + o.phase) % o.period) / o.period;
+          o.open = t < o.openRatio;
+          if (!o.open) resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
+          break;
+        }
+      }
+    }
+
+    // Integrate position and clamp to arena bounds
+    engine.player.x += engine.player.vx * dt;
+    engine.player.y += engine.player.vy * dt;
+    const pad = 24;
+    engine.player.x = Math.max(pad, Math.min(WORLD_WIDTH - pad, engine.player.x));
+    engine.player.y = Math.max(pad, Math.min(WORLD_HEIGHT - pad, engine.player.y));
+
+    // Re-check walls after integration
+    for (const o of engine.obstacles) {
+      if (o.type === "ice_wall" || o.type === "moving_glacier" || (o.type === "shifting_gate" && !o.open)) {
+        resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
+      }
+    }
+
+    // Collect Cryo-Cores
+    let hudDirty = false;
+    for (const c of engine.cores) {
+      if (!c.collected && Math.hypot(engine.player.x - c.x, engine.player.y - c.y) < engine.player.r + c.r) {
+        c.collected = true;
+        hudDirty = true;
+      }
+    }
+
+    // Activate Thermal Seals
+    for (const s of engine.seals) {
+      if (!s.active && Math.hypot(engine.player.x - s.x, engine.player.y - s.y) < engine.player.r + s.r) {
+        s.active = true;
+        hudDirty = true;
+      }
+    }
+
+    if (hudDirty) updateHud();
+
+    // Check Aperture exit unlock
+    const allCores = engine.cores.every((c) => c.collected);
+    const allSeals = engine.seals.every((s) => s.active);
+    if (allCores && allSeals) {
+      const ap = engine.level.aperture;
+      if (Math.hypot(engine.player.x - ap.x, engine.player.y - ap.y) < engine.player.r + ap.r) {
+        if (engine.levelIndex + 1 >= LEVELS.length) {
+          setState(GameState.VICTORY);
+        } else {
+          setState(GameState.LEVEL_COMPLETE);
+        }
+      }
+    }
+  }
+
+  // ========================================================================
+  // RENDERING
+  // ========================================================================
+  function render() {
+    const ctx = engine.ctx;
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(engine.renderScale, engine.renderScale);
+
+    const lvl = engine.level || LEVELS[0];
+
+    // Background gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
+    bg.addColorStop(0, lvl.palette.top);
+    bg.addColorStop(1, lvl.palette.bottom);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    // Subtle crystalline grid
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.06)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= WORLD_WIDTH; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, WORLD_HEIGHT);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= WORLD_HEIGHT; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_WIDTH, y);
+      ctx.stroke();
+    }
+
+    // Arena frame
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, WORLD_WIDTH - 20, WORLD_HEIGHT - 20);
+
+    // Snow particles
+    for (const pt of engine.particles) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${pt.a})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Obstacles
+    for (const o of engine.obstacles) {
+      drawObstacle(ctx, o);
+    }
+
+    // Thermal Seals
+    for (const s of engine.seals) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = s.active ? "rgba(52, 211, 153, 0.28)" : "rgba(251, 191, 36, 0.14)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = s.active ? "#34d399" : "#fbbf24";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cryo-Cores
+    for (const c of engine.cores) {
+      if (c.collected) continue;
+      const bob = Math.sin(engine.elapsed * 3.2 + c.x) * 3;
+      ctx.save();
+      ctx.translate(c.x, c.y + bob);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#67e8f9";
+      ctx.shadowColor = "#22d3ee";
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-c.r * 0.72, -c.r * 0.72, c.r * 1.44, c.r * 1.44);
+      ctx.restore();
+    }
+
+    // Aperture Exit
+    const ap = lvl.aperture;
+    const unlocked = engine.cores.every((c) => c.collected) && engine.seals.every((s) => s.active);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ap.x, ap.y, ap.r + (unlocked ? Math.sin(engine.elapsed * 6) * 3 : 0), 0, Math.PI * 2);
+    ctx.fillStyle = unlocked ? "rgba(103, 232, 249, 0.25)" : "rgba(148, 163, 184, 0.1)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = unlocked ? "#67e8f9" : "rgba(148, 163, 184, 0.45)";
+    ctx.stroke();
+    ctx.fillStyle = unlocked ? "#e0f2fe" : "#94a3b8";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(unlocked ? "OPEN" : "LOCKED", ap.x, ap.y);
+    ctx.restore();
+
+    // Player Probe
+    const p = engine.player;
+    ctx.save();
+    if (engine.pulseTimer > 0) {
+      const pr = p.r + (1 - engine.pulseTimer / 0.35) * 64;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, pr, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(103, 232, 249, ${engine.pulseTimer * 2})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    const blink = engine.invulnTimer > 0 && Math.floor(engine.elapsed * 16) % 2 === 0;
+    if (!blink) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 16;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = "#0284c7";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawObstacle(ctx, o) {
+    ctx.save();
+    switch (o.type) {
+      case "ice_wall":
+        ctx.fillStyle = "rgba(125, 211, 252, 0.25)";
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "wind_gust":
+        ctx.fillStyle = "rgba(56, 189, 248, 0.1)";
+        ctx.strokeStyle = "rgba(103, 232, 249, 0.3)";
+        ctx.setLineDash([6, 6]);
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "slip_patch":
+        ctx.fillStyle = "rgba(186, 230, 253, 0.16)";
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.38)";
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "falling_icicle":
+        ctx.fillStyle = "#bae6fd";
+        ctx.beginPath();
+        ctx.moveTo(o.x - o.r * 0.6, o.dropY - o.r);
+        ctx.lineTo(o.x + o.r * 0.6, o.dropY - o.r);
+        ctx.lineTo(o.x, o.dropY + o.r * 1.15);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case "moving_glacier":
+        ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 2;
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "frost_vent":
+        ctx.fillStyle = o.active ? "rgba(251, 113, 133, 0.38)" : "rgba(148, 163, 184, 0.15)";
+        ctx.strokeStyle = o.active ? "#fb7185" : "rgba(148, 163, 184, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "cryo_prism": {
+        const bx = o.x + Math.cos(o.angle) * o.beamLength;
+        const by = o.y + Math.sin(o.angle) * o.beamLength;
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.85)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case "cracking_floe":
+        ctx.fillStyle = o.collapsed
+          ? "rgba(2, 6, 23, 0.8)"
+          : o.cracked
+          ? "rgba(251, 191, 36, 0.25)"
+          : "rgba(148, 163, 184, 0.22)";
+        ctx.strokeStyle = o.collapsed ? "#fb7185" : o.cracked ? "#fbbf24" : "#94a3b8";
+        ctx.lineWidth = 2;
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+      case "vortex_well": {
+        const grad = ctx.createRadialGradient(o.x, o.y, 8, o.x, o.y, o.r);
+        grad.addColorStop(0, "rgba(14, 165, 233, 0.5)");
+        grad.addColorStop(1, "rgba(14, 165, 233, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      }
+      case "shifting_gate":
+        ctx.fillStyle = o.open ? "rgba(52, 211, 153, 0.12)" : "rgba(56, 189, 248, 0.35)";
+        ctx.strokeStyle = o.open ? "rgba(52, 211, 153, 0.4)" : "#7dd3fc";
+        ctx.lineWidth = 2;
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeRect(o.x, o.y, o.w, o.h);
+        break;
+    }
+    ctx.restore();
+  }
+
+  // ========================================================================
+  // MAIN LOOP
+  // ========================================================================
+  function loop(timestamp) {
+    if (!engine.lastTimestamp) engine.lastTimestamp = timestamp;
+    const dt = Math.min(MAX_DT, (timestamp - engine.lastTimestamp) / 1000);
+    engine.lastTimestamp = timestamp;
+
+    update(dt);
+    render();
+
+    engine.rafId = window.requestAnimationFrame(loop);
+  }
+
+  function init() {
+    validateLevelArchitecture();
+
+    if (!dom.canvas) {
+      throw new Error("Game canvas element #game-canvas not found.");
+    }
+    engine.ctx = dom.canvas.getContext("2d");
+    if (!engine.ctx) {
+      throw new Error("Could not initialize 2D Canvas context.");
+    }
+
+    engine.isTouchDevice =
+      "ontouchstart" in window || navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
+
+    buildLevelSelector();
+    bindInputs();
+    bindButtons();
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    loadLevel(0, true);
+    setState(GameState.MENU);
+    engine.rafId = window.requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
