@@ -26,6 +26,13 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 | 4 | Mirror Abyss | Cryo Prism + Cracking Floe | 5 Cryo-Cores |
 | 5 | Core Aperture | Vortex Well + Shifting Gate | 3 Seals + 5 Cryo-Cores |
 
+## Phase 02 – Player and Physics
+
+- Fixed-timestep physics loop (`60 Hz` accumulator with frame delta clamping).
+- Gravity, responsive jumping (`coyoteTime` + `jumpBuffer`), and fast-fall.
+- Solid ice platforms with clean top-landing collision and `grounded` detection.
+- Accurate arena boundaries (left/right walls, ceiling, floor) with desktop keyboard, mouse drag, and mobile touch controls.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

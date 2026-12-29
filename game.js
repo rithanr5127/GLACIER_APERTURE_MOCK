@@ -11,7 +11,13 @@
   // Logical coordinate system (16:9)
   const WORLD_WIDTH = 960;
   const WORLD_HEIGHT = 540;
+  const FLOOR_Y = WORLD_HEIGHT - 28;
   const MAX_DT = 0.05; // Clamp frame delta to prevent tunneling
+  const FIXED_DT = 1 / 60; // Fixed-timestep physics tick
+  const GRAVITY = 980;
+  const JUMP_VELOCITY = -470;
+  const COYOTE_TIME = 0.12;
+  const JUMP_BUFFER_TIME = 0.12;
 
   // Clean Game States
   const GameState = Object.freeze({
@@ -51,19 +57,25 @@
       palette: { top: "#082038", bottom: "#04111e", accent: "#67e8f9" },
       obstacleTypes: ["ice_wall", "wind_gust"],
       objective: { cores: 3, seals: 0, label: "3 Cryo-Cores" },
-      spawn: { x: 86, y: 270 },
-      aperture: { x: 874, y: 270, r: 30 },
+      spawn: { x: 86, y: 470 },
+      aperture: { x: 874, y: 210, r: 30 },
+      platforms: [
+        { x: 140, y: 410, w: 170, h: 16 },
+        { x: 370, y: 330, w: 200, h: 16 },
+        { x: 640, y: 260, w: 190, h: 16 },
+        { x: 790, y: 250, w: 120, h: 16 },
+      ],
       cores: [
-        { x: 260, y: 120 },
-        { x: 480, y: 270 },
-        { x: 700, y: 420 },
+        { x: 225, y: 370 },
+        { x: 470, y: 286 },
+        { x: 735, y: 218 },
       ],
       seals: [],
       obstacles: [
-        { type: "ice_wall", x: 310, y: 160, w: 32, h: 240 },
-        { type: "ice_wall", x: 618, y: 140, w: 32, h: 240 },
-        { type: "wind_gust", x: 180, y: 360, w: 110, h: 120, fx: 0, fy: -115 },
-        { type: "wind_gust", x: 420, y: 70, w: 120, h: 130, fx: 0, fy: 120 },
+        { type: "ice_wall", x: 310, y: 240, w: 30, h: 272 },
+        { type: "ice_wall", x: 600, y: 320, w: 30, h: 192 },
+        { type: "wind_gust", x: 140, y: 280, w: 120, h: 120, fx: 0, fy: -140 },
+        { type: "wind_gust", x: 420, y: 120, w: 120, h: 140, fx: 95, fy: 0 },
       ],
     },
     {
@@ -73,18 +85,24 @@
       palette: { top: "#0a2540", bottom: "#051424", accent: "#38bdf8" },
       obstacleTypes: ["falling_icicle", "slip_patch"],
       objective: { cores: 4, seals: 0, label: "4 Cryo-Cores" },
-      spawn: { x: 86, y: 450 },
-      aperture: { x: 874, y: 100, r: 30 },
+      spawn: { x: 86, y: 470 },
+      aperture: { x: 874, y: 140, r: 30 },
+      platforms: [
+        { x: 150, y: 420, w: 190, h: 16 },
+        { x: 380, y: 350, w: 180, h: 16 },
+        { x: 600, y: 270, w: 180, h: 16 },
+        { x: 780, y: 190, w: 140, h: 16 },
+      ],
       cores: [
-        { x: 240, y: 140 },
-        { x: 430, y: 410 },
-        { x: 620, y: 180 },
-        { x: 760, y: 390 },
+        { x: 240, y: 378 },
+        { x: 470, y: 308 },
+        { x: 685, y: 228 },
+        { x: 430, y: 470 },
       ],
       seals: [],
       obstacles: [
-        { type: "slip_patch", x: 200, y: 260, w: 180, h: 120 },
-        { type: "slip_patch", x: 520, y: 210, w: 200, h: 140 },
+        { type: "slip_patch", x: 170, y: 404, w: 150, h: 16 },
+        { type: "slip_patch", x: 520, y: 496, w: 240, h: 16 },
         { type: "falling_icicle", x: 290, y: 60, r: 16, speed: 190, interval: 2.2, phase: 0.2 },
         { type: "falling_icicle", x: 510, y: 60, r: 16, speed: 220, interval: 1.9, phase: 0.9 },
         { type: "falling_icicle", x: 710, y: 60, r: 16, speed: 240, interval: 1.7, phase: 0.5 },
@@ -97,23 +115,29 @@
       palette: { top: "#0d213d", bottom: "#050f20", accent: "#7dd3fc" },
       obstacleTypes: ["moving_glacier", "frost_vent"],
       objective: { cores: 3, seals: 2, label: "2 Seals + 3 Cores" },
-      spawn: { x: 84, y: 270 },
+      spawn: { x: 84, y: 470 },
       aperture: { x: 876, y: 270, r: 30 },
+      platforms: [
+        { x: 150, y: 420, w: 170, h: 16 },
+        { x: 380, y: 330, w: 160, h: 16 },
+        { x: 590, y: 240, w: 150, h: 16 },
+        { x: 780, y: 315, w: 140, h: 16 },
+      ],
       cores: [
-        { x: 300, y: 95 },
-        { x: 480, y: 445 },
-        { x: 690, y: 270 },
+        { x: 235, y: 378 },
+        { x: 460, y: 288 },
+        { x: 665, y: 198 },
       ],
       seals: [
-        { x: 260, y: 430 },
-        { x: 680, y: 100 },
+        { x: 260, y: 470 },
+        { x: 680, y: 470 },
       ],
       obstacles: [
-        { type: "moving_glacier", x: 350, y: 170, w: 38, h: 130, axis: "y", range: 110, speed: 1.35, phase: 0 },
-        { type: "moving_glacier", x: 560, y: 240, w: 38, h: 130, axis: "y", range: 120, speed: 1.65, phase: 1.5 },
-        { type: "frost_vent", x: 210, y: 240, w: 68, h: 68, period: 3.0, activeDuration: 1.2, phase: 0.4 },
-        { type: "frost_vent", x: 455, y: 240, w: 68, h: 68, period: 2.6, activeDuration: 1.15, phase: 1.3 },
-        { type: "frost_vent", x: 740, y: 150, w: 68, h: 68, period: 2.8, activeDuration: 1.2, phase: 2.1 },
+        { type: "moving_glacier", x: 335, y: 220, w: 34, h: 120, axis: "y", range: 110, speed: 1.35, phase: 0 },
+        { type: "moving_glacier", x: 545, y: 260, w: 34, h: 120, axis: "y", range: 120, speed: 1.65, phase: 1.5 },
+        { type: "frost_vent", x: 190, y: 454, w: 58, h: 58, period: 3.0, activeDuration: 1.2, phase: 0.4 },
+        { type: "frost_vent", x: 440, y: 454, w: 58, h: 58, period: 2.6, activeDuration: 1.15, phase: 1.3 },
+        { type: "frost_vent", x: 720, y: 454, w: 58, h: 58, period: 2.8, activeDuration: 1.2, phase: 2.1 },
       ],
     },
     {
@@ -123,22 +147,28 @@
       palette: { top: "#101e3c", bottom: "#060c1a", accent: "#a5f3fc" },
       obstacleTypes: ["cryo_prism", "cracking_floe"],
       objective: { cores: 5, seals: 0, label: "5 Cryo-Cores" },
-      spawn: { x: 80, y: 100 },
-      aperture: { x: 874, y: 440, r: 30 },
+      spawn: { x: 80, y: 470 },
+      aperture: { x: 874, y: 180, r: 30 },
+      platforms: [
+        { x: 150, y: 410, w: 160, h: 16 },
+        { x: 370, y: 340, w: 160, h: 16 },
+        { x: 580, y: 280, w: 160, h: 16 },
+        { x: 780, y: 225, w: 140, h: 16 },
+      ],
       cores: [
-        { x: 250, y: 420 },
-        { x: 410, y: 130 },
-        { x: 480, y: 270 },
-        { x: 640, y: 400 },
-        { x: 780, y: 140 },
+        { x: 230, y: 368 },
+        { x: 450, y: 298 },
+        { x: 480, y: 470 },
+        { x: 660, y: 238 },
+        { x: 780, y: 470 },
       ],
       seals: [],
       obstacles: [
         { type: "cryo_prism", x: 330, y: 270, beamLength: 130, speed: 0.9, phase: 0 },
         { type: "cryo_prism", x: 640, y: 210, beamLength: 135, speed: -1.1, phase: 1.0 },
-        { type: "cracking_floe", x: 180, y: 210, w: 92, h: 92 },
-        { type: "cracking_floe", x: 440, y: 360, w: 92, h: 92 },
-        { type: "cracking_floe", x: 710, y: 290, w: 92, h: 92 },
+        { type: "cracking_floe", x: 260, y: 486, w: 96, h: 26 },
+        { type: "cracking_floe", x: 510, y: 486, w: 96, h: 26 },
+        { type: "cracking_floe", x: 690, y: 486, w: 96, h: 26 },
       ],
     },
     {
@@ -148,25 +178,31 @@
       palette: { top: "#141c38", bottom: "#050914", accent: "#22d3ee" },
       obstacleTypes: ["vortex_well", "shifting_gate"],
       objective: { cores: 5, seals: 3, label: "3 Seals + 5 Cores" },
-      spawn: { x: 76, y: 270 },
-      aperture: { x: 882, y: 270, r: 32 },
+      spawn: { x: 76, y: 470 },
+      aperture: { x: 882, y: 210, r: 32 },
+      platforms: [
+        { x: 140, y: 410, w: 160, h: 16 },
+        { x: 340, y: 330, w: 160, h: 16 },
+        { x: 540, y: 260, w: 160, h: 16 },
+        { x: 760, y: 255, w: 160, h: 16 },
+      ],
       cores: [
-        { x: 220, y: 110 },
-        { x: 220, y: 430 },
-        { x: 480, y: 100 },
-        { x: 480, y: 440 },
-        { x: 730, y: 270 },
+        { x: 220, y: 368 },
+        { x: 420, y: 288 },
+        { x: 620, y: 218 },
+        { x: 340, y: 470 },
+        { x: 680, y: 470 },
       ],
       seals: [
-        { x: 340, y: 270 },
-        { x: 590, y: 130 },
-        { x: 590, y: 410 },
+        { x: 240, y: 470 },
+        { x: 520, y: 470 },
+        { x: 800, y: 470 },
       ],
       obstacles: [
-        { type: "vortex_well", x: 280, y: 270, r: 88, pull: 120 },
-        { type: "vortex_well", x: 600, y: 270, r: 96, pull: 145 },
-        { type: "shifting_gate", x: 420, y: 145, w: 28, h: 250, period: 3.4, openRatio: 0.45, phase: 0 },
-        { type: "shifting_gate", x: 790, y: 145, w: 28, h: 250, period: 2.8, openRatio: 0.42, phase: 1.4 },
+        { type: "vortex_well", x: 300, y: 240, r: 82, pull: 120 },
+        { type: "vortex_well", x: 600, y: 350, r: 86, pull: 140 },
+        { type: "shifting_gate", x: 420, y: 320, w: 26, h: 192, period: 3.4, openRatio: 0.45, phase: 0 },
+        { type: "shifting_gate", x: 730, y: 210, w: 26, h: 302, period: 2.8, openRatio: 0.42, phase: 1.4 },
       ],
     },
   ]);
@@ -242,7 +278,18 @@
     invulnTimer: 0,
     pulseTimer: 0,
     pulseCooldown: 0,
-    player: { x: 86, y: 270, vx: 0, vy: 0, r: 14 },
+    accumulator: 0,
+    player: {
+      x: 86,
+      y: 470,
+      vx: 0,
+      vy: 0,
+      r: 14,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+    },
+    platforms: [],
     cores: [],
     seals: [],
     obstacles: [],
@@ -337,13 +384,19 @@
     engine.pulseCooldown = 0;
     if (resetLives) engine.lives = 3;
 
+    engine.accumulator = 0;
     engine.player = {
       x: engine.level.spawn.x,
       y: engine.level.spawn.y,
       vx: 0,
       vy: 0,
       r: 14,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
     };
+
+    engine.platforms = (engine.level.platforms || []).map((pf) => ({ ...pf }));
 
     engine.cores = engine.level.cores.map((c) => ({ x: c.x, y: c.y, r: 11, collected: false }));
     engine.seals = engine.level.seals.map((s) => ({ x: s.x, y: s.y, r: 16, active: false }));
@@ -418,11 +471,14 @@
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
         e.preventDefault();
       }
-      if (code === "KeyW" || code === "ArrowUp") engine.input.up = true;
+      if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
+        engine.input.up = true;
+        engine.player.jumpBufferTimer = JUMP_BUFFER_TIME;
+      }
       if (code === "KeyS" || code === "ArrowDown") engine.input.down = true;
       if (code === "KeyA" || code === "ArrowLeft") engine.input.left = true;
       if (code === "KeyD" || code === "ArrowRight") engine.input.right = true;
-      if (code === "Space") triggerPulse();
+      if (code === "ShiftLeft" || code === "ShiftRight" || code === "KeyE") triggerPulse();
       if (code === "KeyP" || code === "Escape") {
         if (engine.state === GameState.PLAYING) setState(GameState.PAUSED);
         else if (engine.state === GameState.PAUSED) setState(GameState.PLAYING);
@@ -431,7 +487,7 @@
 
     window.addEventListener("keyup", (e) => {
       const code = e.code;
-      if (code === "KeyW" || code === "ArrowUp") engine.input.up = false;
+      if (code === "KeyW" || code === "ArrowUp" || code === "Space") engine.input.up = false;
       if (code === "KeyS" || code === "ArrowDown") engine.input.down = false;
       if (code === "KeyA" || code === "ArrowLeft") engine.input.left = false;
       if (code === "KeyD" || code === "ArrowRight") engine.input.right = false;
@@ -484,7 +540,7 @@
 
     dom.btnPulseTouch.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      triggerPulse();
+      engine.player.jumpBufferTimer = JUMP_BUFFER_TIME;
     });
   }
 
@@ -568,47 +624,59 @@
       if (pt.y > WORLD_HEIGHT + 5) pt.y = -5;
     }
 
-    // Input direction
+    // Horizontal input direction
     let ix = 0;
-    let iy = 0;
     if (engine.input.left) ix -= 1;
     if (engine.input.right) ix += 1;
-    if (engine.input.up) iy -= 1;
-    if (engine.input.down) iy += 1;
 
-    if (ix === 0 && iy === 0 && engine.input.pointerActive) {
+    if (ix === 0 && engine.input.pointerActive) {
       const dx = engine.input.pointerX - engine.player.x;
       const dy = engine.input.pointerY - engine.player.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 12) {
-        ix = dx / dist;
-        iy = dy / dist;
+      if (Math.abs(dx) > 16) {
+        ix = Math.max(-1, Math.min(1, dx / 48));
       }
-    } else if (ix !== 0 && iy !== 0) {
-      const inv = 1 / Math.SQRT2;
-      ix *= inv;
-      iy *= inv;
+      if (dy < -42 && engine.player.jumpBufferTimer <= 0) {
+        engine.player.jumpBufferTimer = JUMP_BUFFER_TIME;
+      }
     }
 
     // Detect if player is on a slip_patch
     const onIce = engine.obstacles.some(
       (o) =>
         o.type === "slip_patch" &&
-        circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)
+        circleRectOverlap(engine.player.x, engine.player.y + 4, engine.player.r, o.x, o.y, o.w, o.h)
     );
 
-    const accel = onIce ? 520 : 1250;
-    const drag = onIce ? 0.96 : 0.82;
-    const maxSpeed = onIce ? 300 : 235;
+    const accel = onIce ? 560 : 1450;
+    const drag = onIce ? 0.96 : engine.player.grounded ? 0.8 : 0.92;
+    const maxSpeed = onIce ? 320 : 250;
 
     engine.player.vx = (engine.player.vx + ix * accel * dt) * Math.pow(drag, dt * 60);
-    engine.player.vy = (engine.player.vy + iy * accel * dt) * Math.pow(drag, dt * 60);
-
-    const spd = Math.hypot(engine.player.vx, engine.player.vy);
-    if (spd > maxSpeed) {
-      engine.player.vx = (engine.player.vx / spd) * maxSpeed;
-      engine.player.vy = (engine.player.vy / spd) * maxSpeed;
+    if (Math.abs(engine.player.vx) > maxSpeed) {
+      engine.player.vx = Math.sign(engine.player.vx) * maxSpeed;
     }
+
+    // Coyote time & jump buffer
+    if (engine.player.grounded) {
+      engine.player.coyoteTimer = COYOTE_TIME;
+    } else {
+      engine.player.coyoteTimer = Math.max(0, engine.player.coyoteTimer - dt);
+    }
+    if (engine.player.jumpBufferTimer > 0) {
+      engine.player.jumpBufferTimer = Math.max(0, engine.player.jumpBufferTimer - dt);
+    }
+
+    if (engine.player.jumpBufferTimer > 0 && engine.player.coyoteTimer > 0) {
+      engine.player.vy = JUMP_VELOCITY;
+      engine.player.grounded = false;
+      engine.player.coyoteTimer = 0;
+      engine.player.jumpBufferTimer = 0;
+    }
+
+    // Gravity & optional fast-fall
+    const gravityScale = engine.input.down && !engine.player.grounded ? 1.65 : 1.0;
+    engine.player.vy += GRAVITY * gravityScale * dt;
+    if (engine.player.vy > 720) engine.player.vy = 720;
 
     // Update obstacles and apply interactions
     for (const o of engine.obstacles) {
@@ -691,14 +759,55 @@
       }
     }
 
-    // Integrate position and clamp to arena bounds
-    engine.player.x += engine.player.vx * dt;
-    engine.player.y += engine.player.vy * dt;
-    const pad = 24;
-    engine.player.x = Math.max(pad, Math.min(WORLD_WIDTH - pad, engine.player.x));
-    engine.player.y = Math.max(pad, Math.min(WORLD_HEIGHT - pad, engine.player.y));
+    // Integrate position with separate platform collision & ground detection
+    const prevY = engine.player.y;
+    engine.player.grounded = false;
 
-    // Re-check walls after integration
+    engine.player.x += engine.player.vx * dt;
+    const padX = 24;
+    if (engine.player.x < padX) {
+      engine.player.x = padX;
+      engine.player.vx = 0;
+    } else if (engine.player.x > WORLD_WIDTH - padX) {
+      engine.player.x = WORLD_WIDTH - padX;
+      engine.player.vx = 0;
+    }
+
+    // Solid obstacle horizontal collision
+    for (const o of engine.obstacles) {
+      if (o.type === "ice_wall" || o.type === "moving_glacier" || (o.type === "shifting_gate" && !o.open)) {
+        resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
+      }
+    }
+
+    engine.player.y += engine.player.vy * dt;
+
+    // Ceiling boundary
+    if (engine.player.y - engine.player.r < 12) {
+      engine.player.y = 12 + engine.player.r;
+      if (engine.player.vy < 0) engine.player.vy = 0;
+    }
+
+    // One-way solid ice platforms (land cleanly from above)
+    for (const pf of engine.platforms) {
+      const withinX = engine.player.x + engine.player.r * 0.7 > pf.x && engine.player.x - engine.player.r * 0.7 < pf.x + pf.w;
+      const wasAbove = prevY + engine.player.r <= pf.y + 6;
+      const isBelowTop = engine.player.y + engine.player.r >= pf.y;
+      if (withinX && engine.player.vy >= 0 && wasAbove && isBelowTop) {
+        engine.player.y = pf.y - engine.player.r;
+        engine.player.vy = 0;
+        engine.player.grounded = true;
+      }
+    }
+
+    // Floor ground boundary
+    if (engine.player.y + engine.player.r >= FLOOR_Y) {
+      engine.player.y = FLOOR_Y - engine.player.r;
+      engine.player.vy = 0;
+      engine.player.grounded = true;
+    }
+
+    // Re-check walls after vertical integration
     for (const o of engine.obstacles) {
       if (o.type === "ice_wall" || o.type === "moving_glacier" || (o.type === "shifting_gate" && !o.open)) {
         resolveCircleRect(engine.player, o.x, o.y, o.w, o.h);
@@ -787,6 +896,27 @@
       ctx.fill();
     }
 
+    // Solid ground floor
+    ctx.fillStyle = "rgba(12, 42, 70, 0.9)";
+    ctx.fillRect(10, FLOOR_Y, WORLD_WIDTH - 20, WORLD_HEIGHT - FLOOR_Y - 10);
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, FLOOR_Y);
+    ctx.lineTo(WORLD_WIDTH - 10, FLOOR_Y);
+    ctx.stroke();
+
+    // Ice Platforms
+    for (const pf of engine.platforms) {
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(pf.x, pf.y, pf.w, pf.h);
+      ctx.strokeRect(pf.x, pf.y, pf.w, pf.h);
+      ctx.restore();
+    }
+
     // Obstacles
     for (const o of engine.obstacles) {
       drawObstacle(ctx, o);
@@ -849,6 +979,12 @@
       ctx.stroke();
     }
     const blink = engine.invulnTimer > 0 && Math.floor(engine.elapsed * 16) % 2 === 0;
+    if (p.grounded) {
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + p.r + 2, p.r * 0.85, 3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(103, 232, 249, 0.45)";
+      ctx.fill();
+    }
     if (!blink) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -969,10 +1105,16 @@
   // ========================================================================
   function loop(timestamp) {
     if (!engine.lastTimestamp) engine.lastTimestamp = timestamp;
-    const dt = Math.min(MAX_DT, (timestamp - engine.lastTimestamp) / 1000);
+    const frameDt = Math.min(MAX_DT, (timestamp - engine.lastTimestamp) / 1000);
     engine.lastTimestamp = timestamp;
 
-    update(dt);
+    // Fixed-timestep physics accumulator
+    engine.accumulator += frameDt;
+    while (engine.accumulator >= FIXED_DT) {
+      update(FIXED_DT);
+      engine.accumulator -= FIXED_DT;
+    }
+
     render();
 
     engine.rafId = window.requestAnimationFrame(loop);
