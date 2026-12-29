@@ -53,6 +53,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Accurate shadow collision detection with fair respawn (resets shadow buffer, player velocity, and transient hazards like cracking floes).
 - All five levels maintain **exactly two obstacle types per level**, with hazard timers and the shadow pausing, resuming, and resetting cleanly with the game state machine.
 
+## Phase 06 – Level 01: Frostbound Ridge
+
+- Rebuilt Level 01 as **Frostbound Ridge** with a guided tutorial platform layout, mid-level **checkpoints**, and aperture silhouette capture victory conditions.
+- Enforces **exactly two obstacle types**: **Crevasse Gaps** and the **3-second Trailing Shadow**.
+- Touching a checkpoint activates its beacon and updates the respawn location.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

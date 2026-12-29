@@ -34,6 +34,8 @@
 
   // Obstacle type metadata (for HUD display and level validation)
   const OBSTACLE_LABELS = Object.freeze({
+    crevasse_gap: "Crevasse Gap",
+    trailing_shadow: "3s Trailing Shadow",
     ice_wall: "Ice Wall",
     wind_gust: "Wind Gust",
     falling_icicle: "Falling Icicle",
@@ -54,30 +56,33 @@
   const LEVELS = Object.freeze([
     {
       id: 1,
-      name: "Frostline Entry",
+      name: "Frostbound Ridge",
       difficulty: 1,
       palette: { top: "#082038", bottom: "#04111e", accent: "#67e8f9" },
-      obstacleTypes: ["ice_wall", "wind_gust"],
-      objective: { cores: 3, seals: 0, label: "3 Cryo-Cores" },
-      spawn: { x: 86, y: 470 },
+      obstacleTypes: ["crevasse_gap", "trailing_shadow"],
+      objective: { cores: 3, seals: 0, label: "3 Cryo-Cores + Aperture" },
+      spawn: { x: 80, y: 470 },
       aperture: { x: 874, y: 210, r: 30 },
       platforms: [
-        { x: 140, y: 410, w: 170, h: 16 },
-        { x: 370, y: 330, w: 200, h: 16 },
-        { x: 640, y: 260, w: 190, h: 16 },
-        { x: 790, y: 250, w: 120, h: 16 },
+        { x: 130, y: 420, w: 160, h: 16 },
+        { x: 350, y: 345, w: 190, h: 16 },
+        { x: 600, y: 270, w: 170, h: 16 },
+        { x: 785, y: 250, w: 135, h: 16 },
+      ],
+      checkpoints: [
+        { x: 445, y: 345 },
+        { x: 685, y: 270 },
       ],
       cores: [
-        { x: 225, y: 370 },
-        { x: 470, y: 286 },
-        { x: 735, y: 218 },
+        { x: 210, y: 378 },
+        { x: 445, y: 302 },
+        { x: 685, y: 226 },
       ],
       seals: [],
       obstacles: [
-        { type: "ice_wall", x: 310, y: 240, w: 30, h: 272 },
-        { type: "ice_wall", x: 600, y: 320, w: 30, h: 192 },
-        { type: "wind_gust", x: 140, y: 280, w: 120, h: 120, fx: 0, fy: -140 },
-        { type: "wind_gust", x: 420, y: 120, w: 120, h: 140, fx: 95, fy: 0 },
+        { type: "crevasse_gap", x: 290, y: FLOOR_Y, w: 84, h: 28 },
+        { type: "crevasse_gap", x: 565, y: FLOOR_Y, w: 92, h: 28 },
+        { type: "trailing_shadow", delay: 3.0 },
       ],
     },
     {
@@ -303,6 +308,8 @@
     },
     shadowHistory: [],
     shadow: { x: 86, y: 470, active: false },
+    checkpoints: [],
+    respawnPoint: { x: 86, y: 470 },
     platforms: [],
     cores: [],
     seals: [],
@@ -423,6 +430,12 @@
     };
     engine.shadowHistory = [];
     engine.shadow = { x: engine.level.spawn.x, y: engine.level.spawn.y, active: false };
+    engine.respawnPoint = { x: engine.level.spawn.x, y: engine.level.spawn.y };
+    engine.checkpoints = (engine.level.checkpoints || []).map((cp) => ({
+      x: cp.x,
+      y: cp.y,
+      active: false,
+    }));
 
     engine.platforms = (engine.level.platforms || []).map((pf) => ({ ...pf }));
 
@@ -497,13 +510,14 @@
     if (engine.invulnTimer > 0) return;
     engine.lives -= 1;
     engine.invulnTimer = 1.4;
-    engine.player.x = engine.level.spawn.x;
-    engine.player.y = engine.level.spawn.y;
+    const rp = engine.respawnPoint || engine.level.spawn;
+    engine.player.x = rp.x;
+    engine.player.y = rp.y - engine.player.r - 2;
     engine.player.vx = 0;
     engine.player.vy = 0;
     // Fair respawn: reset trailing shadow & transient hazard states
     engine.shadowHistory = [];
-    engine.shadow = { x: engine.level.spawn.x, y: engine.level.spawn.y, active: false };
+    engine.shadow = { x: rp.x, y: rp.y - engine.player.r - 2, active: false };
     for (const o of engine.obstacles) {
       if (o.type === "cracking_floe") {
         o.cracked = false;
@@ -900,6 +914,27 @@
       }
     }
 
+    // Check Crevasse Gaps (level 1 obstacle type 1)
+    for (const o of engine.obstacles) {
+      if (o.type === "crevasse_gap") {
+        if (
+          engine.player.x > o.x + 8 &&
+          engine.player.x < o.x + o.w - 8 &&
+          engine.player.y + engine.player.r >= FLOOR_Y - 2
+        ) {
+          damagePlayer();
+        }
+      }
+    }
+
+    // Activate Checkpoints for fair mid-level respawn
+    for (const cp of engine.checkpoints) {
+      if (!cp.active && Math.hypot(engine.player.x - cp.x, engine.player.y - (cp.y - 18)) < 28) {
+        cp.active = true;
+        engine.respawnPoint = { x: cp.x, y: cp.y };
+      }
+    }
+
     // Collect Cryo-Cores
     let hudDirty = false;
     for (const c of engine.cores) {
@@ -1151,6 +1186,25 @@
       drawObstacle(ctx, o);
     }
 
+    // Checkpoints (glowing beacon pillars)
+    for (const cp of engine.checkpoints) {
+      ctx.save();
+      ctx.strokeStyle = cp.active ? "#34d399" : "rgba(148, 163, 184, 0.6)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cp.x, cp.y);
+      ctx.lineTo(cp.x, cp.y - 28);
+      ctx.stroke();
+      ctx.fillStyle = cp.active ? "#34d399" : "rgba(251, 191, 36, 0.7)";
+      ctx.beginPath();
+      ctx.moveTo(cp.x, cp.y - 28);
+      ctx.lineTo(cp.x + 12, cp.y - 22);
+      ctx.lineTo(cp.x, cp.y - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Thermal Seals
     for (const s of engine.seals) {
       ctx.save();
@@ -1303,6 +1357,25 @@
   function drawObstacle(ctx, o) {
     ctx.save();
     switch (o.type) {
+      case "crevasse_gap": {
+        const gapGrad = ctx.createLinearGradient(0, o.y, 0, WORLD_HEIGHT);
+        gapGrad.addColorStop(0, "#020617");
+        gapGrad.addColorStop(1, "#000000");
+        ctx.fillStyle = gapGrad;
+        ctx.fillRect(o.x, o.y, o.w, o.h + 12);
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y);
+        ctx.lineTo(o.x, o.y + o.h + 10);
+        ctx.moveTo(o.x + o.w, o.y);
+        ctx.lineTo(o.x + o.w, o.y + o.h + 10);
+        ctx.stroke();
+        break;
+      }
+      case "trailing_shadow":
+        // Rendered dynamically at the recorded 3-second shadow position
+        break;
       case "ice_wall":
         ctx.fillStyle = "rgba(125, 211, 252, 0.25)";
         ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
