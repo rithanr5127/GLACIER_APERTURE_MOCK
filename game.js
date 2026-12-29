@@ -321,6 +321,7 @@
     completeMeta: document.getElementById("complete-meta"),
     gameoverMeta: document.getElementById("gameover-meta"),
     btnPlay: document.getElementById("btn-play"),
+    btnFullscreen: document.getElementById("btn-fullscreen"),
     btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
     btnRestart: document.getElementById("btn-restart"),
@@ -910,6 +911,15 @@
       loadLevel(engine.selectedLevelIndex, true);
       setState(GameState.PLAYING);
     });
+    if (dom.btnFullscreen) {
+      dom.btnFullscreen.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+    }
     if (dom.btnMute) {
       dom.btnMute.addEventListener("click", () => {
         audio.muted = !audio.muted;

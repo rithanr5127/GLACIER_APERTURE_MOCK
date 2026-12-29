@@ -144,6 +144,7 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 | Pause / Resume | `P` or `Esc` | HUD `II` button |
 | Instant Restart | `R` | HUD `↻` button |
 | Mute / Unmute Audio | — | HUD `♪` / `✕` button |
+| Fullscreen | HUD `⛶` button | HUD `⛶` button |
 
 ## Running Locally
 
