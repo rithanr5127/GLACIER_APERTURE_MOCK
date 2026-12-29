@@ -127,6 +127,24 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 
 - Integrated and verified all five levels, exact two-obstacle rules per level, aperture mechanics, 3-second trailing shadow, checkpoints, achievements, procedural audio, responsive desktop/mobile controls, and persistent schema `v2` records.
 
+## Phase 20 – Final Polish, Cross-Device QA & Documentation
+
+- Verified desktop (Windows), tablet, and mobile responsive canvas scaling (`16:9` logical viewport with `devicePixelRatio` clamping at `2x` for smooth performance).
+- Confirmed multi-touch D-pad, rotation, light pulse, and jump controls with safe `pointercancel` / `blur` / `visibilitychange` cleanup and `orientationchange` resizing.
+
+## Controls
+
+| Action | Desktop (Windows) | Mobile / Tablet |
+| --- | --- | --- |
+| Move Left / Right | `A` / `D` or `←` / `→` | D-pad `◀` / `▶` or drag on canvas |
+| Jump | `W`, `↑`, or `Space` | `JUMP` button or drag upward |
+| Fast-Fall | `S` or `↓` | D-pad `▼` |
+| Rotate Aperture | `Q` / `E` | `⟲` / `⟳` buttons |
+| Light / Pulse | `Shift` | `LIGHT` button |
+| Pause / Resume | `P` or `Esc` | HUD `II` button |
+| Instant Restart | `R` | HUD `↻` button |
+| Mute / Unmute Audio | — | HUD `♪` / `✕` button |
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
