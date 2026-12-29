@@ -12,21 +12,33 @@
 
   function loadProgress() {
     const fallback = {
+      schemaVersion: 2,
       completedLevels: [],
       achievements: [],
+      bestTimes: {},
+      levelRetries: {},
       stats: { totalCaptures: 0, totalDeaths: 0, totalRestarts: 0 },
     };
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+      // Safe migration from v1 to v2 preserving all existing progress
       return {
-        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
-        achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
+        schemaVersion: 2,
+        completedLevels: Array.isArray(parsed.completedLevels)
+          ? Array.from(new Set(parsed.completedLevels.filter((n) => Number.isInteger(n) && n >= 1 && n <= 5)))
+          : [],
+        achievements: Array.isArray(parsed.achievements)
+          ? Array.from(new Set(parsed.achievements.filter((a) => typeof a === "string")))
+          : [],
+        bestTimes: parsed.bestTimes && typeof parsed.bestTimes === "object" ? { ...parsed.bestTimes } : {},
+        levelRetries: parsed.levelRetries && typeof parsed.levelRetries === "object" ? { ...parsed.levelRetries } : {},
         stats: {
-          totalCaptures: Number(parsed.stats?.totalCaptures) || 0,
-          totalDeaths: Number(parsed.stats?.totalDeaths) || 0,
-          totalRestarts: Number(parsed.stats?.totalRestarts) || 0,
+          totalCaptures: Math.max(0, Number(parsed.stats?.totalCaptures) || 0),
+          totalDeaths: Math.max(0, Number(parsed.stats?.totalDeaths) || 0),
+          totalRestarts: Math.max(0, Number(parsed.stats?.totalRestarts) || 0),
         },
       };
     } catch {
@@ -691,6 +703,11 @@
       p.completedLevels.push(levelId);
     }
     p.stats.totalCaptures += 1;
+    const prevBest = Number(p.bestTimes[levelId]);
+    const runTime = Math.round(engine.elapsed * 10) / 10;
+    if (!Number.isFinite(prevBest) || runTime < prevBest) {
+      p.bestTimes[levelId] = runTime;
+    }
     unlockAchievement("first_capture", "FIRST CAPTURE");
     if (engine.deathsThisRun === 0) {
       unlockAchievement("flawless_chamber", "FLAWLESS CHAMBER");
@@ -710,6 +727,8 @@
     engine.lives -= 1;
     engine.deathsThisRun += 1;
     engine.progress.stats.totalDeaths += 1;
+    const lid = engine.level.id;
+    engine.progress.levelRetries[lid] = (Number(engine.progress.levelRetries[lid]) || 0) + 1;
     saveProgress(engine.progress);
     engine.invulnTimer = 1.4;
     sfx.hurt();

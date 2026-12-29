@@ -117,6 +117,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Added floating canvas celebration toasts for **Cryo-Core pickups**, **Thermal Seals**, **Checkpoints**, and **Achievement unlocks**.
 - Preserved and expanded verified permanent achievements (`first_capture`, `flawless_chamber`, `speed_runner`, `expedition_complete`) saved in `localStorage`.
 
+## Phase 18 – Safe Save Migration & Per-Level Records
+
+- Upgraded persistence schema to `v2` with safe automatic migration from `v1` saves, preserving all completed levels, achievements, and statistics.
+- Added per-level **best completion times** (`bestTimes`) and **checkpoint retry counts** (`levelRetries`).
+- Added validation/deduplication guards to prevent save corruption or loss during refreshes and replays.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
