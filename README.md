@@ -33,6 +33,13 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Solid ice platforms with clean top-landing collision and `grounded` detection.
 - Accurate arena boundaries (left/right walls, ceiling, floor) with desktop keyboard, mouse drag, and mobile touch controls.
 
+## Phase 03 – Arctic Environment
+
+- Layered glacier silhouettes with subtle player-driven horizontal parallax.
+- Animated aurora borealis ribbons and soft overhead glacial light shaft.
+- Snowy ice platforms with drop shadows, crisp snow caps, and hanging mini-icicle trim.
+- Dual-layer optimized snowfall with gentle sinusoidal drift.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

@@ -413,14 +413,18 @@
       angle: o.phase || 0,
     }));
 
-    engine.particles = Array.from({ length: 28 }, () => ({
-      x: Math.random() * WORLD_WIDTH,
-      y: Math.random() * WORLD_HEIGHT,
-      vx: -10 - Math.random() * 18,
-      vy: 8 + Math.random() * 16,
-      r: 1 + Math.random() * 2.2,
-      a: 0.2 + Math.random() * 0.45,
-    }));
+    engine.particles = Array.from({ length: 42 }, (_, idx) => {
+      const near = idx % 3 === 0;
+      return {
+        x: Math.random() * WORLD_WIDTH,
+        y: Math.random() * WORLD_HEIGHT,
+        vx: near ? -18 - Math.random() * 14 : -7 - Math.random() * 8,
+        vy: near ? 22 + Math.random() * 18 : 9 + Math.random() * 10,
+        r: near ? 1.8 + Math.random() * 1.4 : 0.9 + Math.random() * 1.0,
+        a: near ? 0.45 + Math.random() * 0.25 : 0.16 + Math.random() * 0.2,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
 
     updateHud();
   }
@@ -616,12 +620,16 @@
     if (engine.pulseTimer > 0) engine.pulseTimer = Math.max(0, engine.pulseTimer - dt);
     if (engine.pulseCooldown > 0) engine.pulseCooldown = Math.max(0, engine.pulseCooldown - dt);
 
-    // Ambient snow particles
+    // Ambient dual-layer snowfall particles with gentle sway
     for (const pt of engine.particles) {
-      pt.x += pt.vx * dt;
+      pt.x += (pt.vx + Math.sin(engine.elapsed * 1.1 + pt.phase) * 8) * dt;
       pt.y += pt.vy * dt;
-      if (pt.x < -5) pt.x = WORLD_WIDTH + 5;
-      if (pt.y > WORLD_HEIGHT + 5) pt.y = -5;
+      if (pt.x < -8) pt.x = WORLD_WIDTH + 8;
+      if (pt.x > WORLD_WIDTH + 8) pt.x = -8;
+      if (pt.y > WORLD_HEIGHT + 8) {
+        pt.y = -8;
+        pt.x = Math.random() * WORLD_WIDTH;
+      }
     }
 
     // Horizontal input direction
@@ -863,12 +871,89 @@
     // Background gradient
     const bg = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
     bg.addColorStop(0, lvl.palette.top);
+    bg.addColorStop(0.55, "#08243e");
     bg.addColorStop(1, lvl.palette.bottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
+    // Atmospheric aurora borealis ribbons
+    ctx.save();
+    for (let i = 0; i < 2; i++) {
+      const yBase = 88 + i * 44;
+      const grad = ctx.createLinearGradient(0, yBase - 40, 0, yBase + 60);
+      grad.addColorStop(0, "rgba(34, 211, 238, 0)");
+      grad.addColorStop(0.5, i === 0 ? "rgba(103, 232, 249, 0.08)" : "rgba(56, 189, 248, 0.06)");
+      grad.addColorStop(1, "rgba(34, 211, 238, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, yBase + 55);
+      for (let x = 0; x <= WORLD_WIDTH; x += 60) {
+        const wave = Math.sin(x * 0.008 + engine.elapsed * (0.4 + i * 0.15) + i * 2) * 22;
+        ctx.lineTo(x, yBase + wave);
+      }
+      ctx.lineTo(WORLD_WIDTH, yBase + 65);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Soft overhead glacial light shaft
+    ctx.save();
+    const shaft = ctx.createRadialGradient(WORLD_WIDTH * 0.52, -40, 40, WORLD_WIDTH * 0.52, 160, 460);
+    shaft.addColorStop(0, "rgba(186, 230, 253, 0.11)");
+    shaft.addColorStop(1, "rgba(186, 230, 253, 0)");
+    ctx.fillStyle = shaft;
+    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.restore();
+
+    // Layered glacier mountain silhouettes with subtle parallax
+    const parallax = (engine.player.x / WORLD_WIDTH - 0.5) * 18;
+    const drawRidge = (peaks, baseY, color, factor) => {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-40, FLOOR_Y);
+      for (let i = 0; i < peaks.length; i++) {
+        ctx.lineTo(peaks[i][0] - parallax * factor, baseY - peaks[i][1]);
+      }
+      ctx.lineTo(WORLD_WIDTH + 40, FLOOR_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawRidge(
+      [
+        [0, 120],
+        [110, 195],
+        [230, 130],
+        [360, 240],
+        [500, 155],
+        [640, 260],
+        [790, 165],
+        [960, 215],
+      ],
+      FLOOR_Y,
+      "rgba(15, 48, 82, 0.45)",
+      0.35
+    );
+    drawRidge(
+      [
+        [0, 80],
+        [140, 145],
+        [280, 92],
+        [430, 168],
+        [570, 98],
+        [710, 154],
+        [860, 88],
+        [980, 122],
+      ],
+      FLOOR_Y,
+      "rgba(10, 35, 62, 0.65)",
+      0.7
+    );
+
     // Subtle crystalline grid
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.06)";
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.045)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= WORLD_WIDTH; x += 48) {
       ctx.beginPath();
@@ -896,23 +981,54 @@
       ctx.fill();
     }
 
-    // Solid ground floor
-    ctx.fillStyle = "rgba(12, 42, 70, 0.9)";
+    // Solid frozen ground floor with snow crust and ice detail
+    const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, WORLD_HEIGHT);
+    floorGrad.addColorStop(0, "#103b60");
+    floorGrad.addColorStop(1, "#051324");
+    ctx.fillStyle = floorGrad;
     ctx.fillRect(10, FLOOR_Y, WORLD_WIDTH - 20, WORLD_HEIGHT - FLOOR_Y - 10);
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
-    ctx.lineWidth = 2;
+    // Crisp snow cap along ground surface
+    ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
+    ctx.fillRect(10, FLOOR_Y, WORLD_WIDTH - 20, 4);
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.5)";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(10, FLOOR_Y);
-    ctx.lineTo(WORLD_WIDTH - 10, FLOOR_Y);
+    ctx.moveTo(10, FLOOR_Y + 4);
+    ctx.lineTo(WORLD_WIDTH - 10, FLOOR_Y + 4);
     ctx.stroke();
 
-    // Ice Platforms
+    // Snowy Ice Platforms with soft drop shadows and hanging icicle trim
     for (const pf of engine.platforms) {
       ctx.save();
-      ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
-      ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
-      ctx.lineWidth = 1.5;
+      // Drop shadow beneath platform
+      ctx.fillStyle = "rgba(2, 8, 18, 0.42)";
+      ctx.fillRect(pf.x + 3, pf.y + 6, pf.w, pf.h);
+
+      // Translucent glacial body
+      const pfGrad = ctx.createLinearGradient(pf.x, pf.y, pf.x, pf.y + pf.h);
+      pfGrad.addColorStop(0, "rgba(125, 211, 252, 0.38)");
+      pfGrad.addColorStop(1, "rgba(14, 116, 144, 0.34)");
+      ctx.fillStyle = pfGrad;
       ctx.fillRect(pf.x, pf.y, pf.w, pf.h);
+
+      // Crisp snow cap on top edge
+      ctx.fillStyle = "rgba(240, 249, 255, 0.85)";
+      ctx.fillRect(pf.x, pf.y, pf.w, 4);
+
+      // Subtle hanging mini-icicles for arctic detail
+      ctx.fillStyle = "rgba(186, 230, 253, 0.42)";
+      for (let ix = pf.x + 14; ix < pf.x + pf.w - 14; ix += 32) {
+        const ih = 5 + ((ix * 7) % 6);
+        ctx.beginPath();
+        ctx.moveTo(ix - 3, pf.y + pf.h);
+        ctx.lineTo(ix + 3, pf.y + pf.h);
+        ctx.lineTo(ix, pf.y + pf.h + ih);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.7)";
+      ctx.lineWidth = 1.25;
       ctx.strokeRect(pf.x, pf.y, pf.w, pf.h);
       ctx.restore();
     }
