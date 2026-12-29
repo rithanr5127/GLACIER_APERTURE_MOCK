@@ -279,6 +279,7 @@
     btnPauseRestart: document.getElementById("btn-pause-restart"),
     btnMenu: document.getElementById("btn-menu"),
     btnNextLevel: document.getElementById("btn-next-level"),
+    btnCompleteReplay: document.getElementById("btn-complete-replay"),
     btnCompleteMenu: document.getElementById("btn-complete-menu"),
     btnRetry: document.getElementById("btn-retry"),
     btnGameoverMenu: document.getElementById("btn-gameover-menu"),
@@ -305,6 +306,7 @@
     invulnTimer: 0,
     pulseTimer: 0,
     pulseCooldown: 0,
+    introTimer: 0,
     accumulator: 0,
     aperture: {
       angle: 0,
@@ -425,6 +427,7 @@
     engine.invulnTimer = 0.6;
     engine.pulseTimer = 0;
     engine.pulseCooldown = 0;
+    engine.introTimer = 2.4;
     if (resetLives) engine.lives = 3;
 
     engine.accumulator = 0;
@@ -666,6 +669,10 @@
         setState(GameState.VICTORY);
       }
     });
+    dom.btnCompleteReplay.addEventListener("click", () => {
+      loadLevel(engine.levelIndex, false);
+      setState(GameState.PLAYING);
+    });
     dom.btnCompleteMenu.addEventListener("click", () => setState(GameState.MENU));
     dom.btnRetry.addEventListener("click", () => {
       loadLevel(engine.levelIndex, true);
@@ -711,6 +718,7 @@
     if (engine.invulnTimer > 0) engine.invulnTimer = Math.max(0, engine.invulnTimer - dt);
     if (engine.pulseTimer > 0) engine.pulseTimer = Math.max(0, engine.pulseTimer - dt);
     if (engine.pulseCooldown > 0) engine.pulseCooldown = Math.max(0, engine.pulseCooldown - dt);
+    if (engine.introTimer > 0) engine.introTimer = Math.max(0, engine.introTimer - dt);
 
     // Ambient dual-layer snowfall particles with gentle sway
     for (const pt of engine.particles) {
@@ -1412,6 +1420,37 @@
       ctx.fill();
     }
     ctx.restore();
+
+    // Level Introduction Banner (fades smoothly after level start)
+    if (engine.state === GameState.PLAYING && engine.introTimer > 0) {
+      const alpha = Math.min(1, engine.introTimer / 0.8);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(4, 13, 24, 0.78)";
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.55)";
+      ctx.lineWidth = 1.5;
+      const bw = 380;
+      const bh = 62;
+      const bx = (WORLD_WIDTH - bw) / 2;
+      const by = 42;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = "#67e8f9";
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`LEVEL ${lvl.id} OF ${LEVELS.length}`, WORLD_WIDTH / 2, by + 20);
+      ctx.fillStyle = "#e8f6ff";
+      ctx.font = "800 18px Segoe UI, sans-serif";
+      ctx.fillText(lvl.name.toUpperCase(), WORLD_WIDTH / 2, by + 40);
+      ctx.fillStyle = "#93b7cf";
+      ctx.font = "600 10px Segoe UI, sans-serif";
+      ctx.fillText(
+        lvl.obstacleTypes.map((t) => OBSTACLE_LABELS[t] || t).join("  +  "),
+        WORLD_WIDTH / 2,
+        by + 54
+      );
+      ctx.restore();
+    }
 
     ctx.restore();
   }

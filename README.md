@@ -79,6 +79,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Rebuilt Level 05 as **Aurora Crown** — the final, hardest chamber featuring moving platforms, mid-level checkpoints, complex aperture capture (`3 Seals + 5 Cryo-Cores`), and the genuine final victory state.
 - Enforces **exactly two obstacle types**: **Rotating Ice Gates** and the **3-second Trailing Shadow**.
 
+## Phase 11 – Five-Level Integration & Progression
+
+- Integrated all five levels with reliable menu level selection, **level introduction banners** showing the chamber name and its two obstacle types, **replay level** support from the completion overlay, and seamless **next-level progression**.
+- Individual level configurations load cleanly, and completing Level 5 (**Aurora Crown**) triggers the final expedition victory screen.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
