@@ -1221,7 +1221,7 @@
       const yBase = 88 + i * 44;
       const grad = ctx.createLinearGradient(0, yBase - 40, 0, yBase + 60);
       grad.addColorStop(0, "rgba(34, 211, 238, 0)");
-      grad.addColorStop(0.5, i === 0 ? "rgba(103, 232, 249, 0.08)" : "rgba(56, 189, 248, 0.06)");
+      grad.addColorStop(0.5, i === 0 ? `${lvl.palette.accent}18` : "rgba(56, 189, 248, 0.06)");
       grad.addColorStop(1, "rgba(34, 211, 238, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -1350,9 +1350,17 @@
       ctx.fillStyle = pfGrad;
       ctx.fillRect(pf.x, pf.y, pf.w, pf.h);
 
-      // Crisp snow cap on top edge
+      // Crisp snow cap on top edge + diagonal crystal sheen
       ctx.fillStyle = "rgba(240, 249, 255, 0.85)";
       ctx.fillRect(pf.x, pf.y, pf.w, 4);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(pf.x + 12, pf.y + 4);
+      ctx.lineTo(pf.x + 28, pf.y + 4);
+      ctx.lineTo(pf.x + 18, pf.y + pf.h);
+      ctx.lineTo(pf.x + 4, pf.y + pf.h);
+      ctx.closePath();
+      ctx.fill();
 
       // Subtle hanging mini-icicles for arctic detail
       ctx.fillStyle = "rgba(186, 230, 253, 0.42)";
@@ -1529,16 +1537,26 @@
       ctx.fill();
     }
     if (!blink) {
+      // Smooth squash & stretch based on velocity
+      const stretch = p.grounded ? 0 : Math.min(0.18, Math.abs(p.vy) / 2600);
+      const scaleX = 1 - stretch * 0.7;
+      const scaleY = 1 + stretch;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(scaleX, scaleY);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
       ctx.fillStyle = "#e0f2fe";
-      ctx.shadowColor = "#38bdf8";
+      ctx.shadowColor = lvl.palette.accent;
       ctx.shadowBlur = 16;
       ctx.fill();
+      // Directional visor highlight following horizontal movement
+      const lookX = Math.max(-3.5, Math.min(3.5, p.vx * 0.015));
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * 0.45, 0, Math.PI * 2);
+      ctx.arc(lookX, -1, p.r * 0.45, 0, Math.PI * 2);
       ctx.fillStyle = "#0284c7";
       ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
 

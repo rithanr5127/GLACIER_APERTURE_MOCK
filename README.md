@@ -101,6 +101,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Added mobile touch buttons for **aperture rotation** (`⟲` / `⟳`), **light activation** (`LIGHT`), and **jump** (`JUMP`) alongside the D-pad for simultaneous multi-touch actions.
 - Added safe input cancellation on `pointercancel`, `blur`, and `visibilitychange` plus `orientationchange` canvas resizing without affecting desktop keyboard/mouse inputs.
 
+## Phase 15 – Visual Polish & Smooth Animations
+
+- Level-tinted **aurora lighting** driven by each chamber's unique palette accent.
+- Diagonal **crystal reflection sheen** on snowy ice platforms for enhanced depth and ice texture.
+- Smooth velocity-based **player squash & stretch** animation and directional visor highlight while maintaining crisp obstacle visibility and performance.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
