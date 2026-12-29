@@ -515,16 +515,31 @@
     engine.renderScale = (cssW * dpr) / WORLD_WIDTH;
   }
 
+  function isLevelUnlocked(levelIndex) {
+    if (levelIndex === 0) return true;
+    const prevLevelId = LEVELS[levelIndex - 1].id;
+    return engine.progress.completedLevels.includes(prevLevelId);
+  }
+
   function buildLevelSelector() {
     dom.levelSelectGrid.innerHTML = "";
+    // Ensure selected level is never a locked level
+    if (!isLevelUnlocked(engine.selectedLevelIndex)) {
+      engine.selectedLevelIndex = 0;
+    }
     LEVELS.forEach((lvl, idx) => {
       const btn = document.createElement("button");
       const done = engine.progress.completedLevels.includes(lvl.id);
+      const unlocked = isLevelUnlocked(idx);
       btn.type = "button";
+      btn.disabled = !unlocked;
       btn.className = "level-chip" + (idx === engine.selectedLevelIndex ? " active" : "");
-      btn.innerHTML = `L${lvl.id}${done ? " ✓" : ""}<span>${lvl.name.split(" ")[0]}</span>`;
-      btn.title = `${lvl.name} — ${lvl.objective.label}${done ? " (Completed)" : ""}`;
+      btn.innerHTML = `L${lvl.id}${done ? " ✓" : unlocked ? "" : " 🔒"}<span>${lvl.name.split(" ")[0]}</span>`;
+      btn.title = unlocked
+        ? `${lvl.name} — ${lvl.objective.label}${done ? " (Completed)" : ""}`
+        : `Complete Level ${lvl.id - 1} to unlock`;
       btn.addEventListener("click", () => {
+        if (!unlocked) return;
         engine.selectedLevelIndex = idx;
         Array.from(dom.levelSelectGrid.children).forEach((el, i) => {
           el.classList.toggle("active", i === idx);
@@ -934,6 +949,11 @@
     });
     dom.btnGameoverMenu.addEventListener("click", () => setState(GameState.MENU));
     dom.btnPlayAgain.addEventListener("click", () => {
+      // Restart entire game from Level 1 with fresh lock progression
+      engine.progress.completedLevels = [];
+      engine.selectedLevelIndex = 0;
+      saveProgress(engine.progress);
+      buildLevelSelector();
       loadLevel(0, true);
       setState(GameState.PLAYING);
     });

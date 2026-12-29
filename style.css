@@ -245,10 +245,16 @@ h2 {
   margin-top: 2px;
 }
 
-.level-chip:hover,
+.level-chip:hover:not(:disabled),
 .level-chip.active {
   border-color: var(--accent-cyan);
   background: rgba(56, 189, 248, 0.22);
+}
+
+.level-chip:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
 }
 
 .level-chip:active {
