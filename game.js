@@ -37,6 +37,7 @@
     crevasse_gap: "Crevasse Gap",
     snow_cornice: "Shearing Snow Cornice",
     crystal_barrier: "Rotating Crystal Barrier",
+    rotating_ice_gate: "Rotating Ice Gate",
     trailing_shadow: "3s Trailing Shadow",
     ice_wall: "Ice Wall",
     wind_gust: "Wind Gust",
@@ -193,36 +194,41 @@
     },
     {
       id: 5,
-      name: "Core Aperture",
+      name: "Aurora Crown",
       difficulty: 5,
-      palette: { top: "#141c38", bottom: "#050914", accent: "#22d3ee" },
-      obstacleTypes: ["vortex_well", "shifting_gate"],
+      palette: { top: "#0f2042", bottom: "#040814", accent: "#2dd4bf" },
+      obstacleTypes: ["rotating_ice_gate", "trailing_shadow"],
       objective: { cores: 5, seals: 3, label: "3 Seals + 5 Cores" },
-      spawn: { x: 76, y: 470 },
-      aperture: { x: 882, y: 210, r: 32 },
+      spawn: { x: 74, y: 470 },
+      aperture: { x: 878, y: 120, r: 32 },
       platforms: [
-        { x: 140, y: 410, w: 160, h: 16 },
-        { x: 340, y: 330, w: 160, h: 16 },
-        { x: 540, y: 260, w: 160, h: 16 },
-        { x: 760, y: 255, w: 160, h: 16 },
+        { x: 130, y: 425, w: 115, h: 16 },
+        { x: 295, y: 350, w: 110, h: 16, range: 40, speed: 1.5, phase: 0 },
+        { x: 470, y: 278, w: 110, h: 16 },
+        { x: 640, y: 205, w: 110, h: 16, range: 46, speed: 1.75, phase: 1.3 },
+        { x: 790, y: 165, w: 135, h: 16 },
+      ],
+      checkpoints: [
+        { x: 525, y: 278 },
+        { x: 810, y: 165 },
       ],
       cores: [
-        { x: 220, y: 368 },
-        { x: 420, y: 288 },
-        { x: 620, y: 218 },
-        { x: 340, y: 470 },
-        { x: 680, y: 470 },
+        { x: 187, y: 382 },
+        { x: 350, y: 306 },
+        { x: 525, y: 234 },
+        { x: 695, y: 162 },
+        { x: 480, y: 470 },
       ],
       seals: [
-        { x: 240, y: 470 },
-        { x: 520, y: 470 },
-        { x: 800, y: 470 },
+        { x: 230, y: 470 },
+        { x: 620, y: 470 },
+        { x: 830, y: 470 },
       ],
       obstacles: [
-        { type: "vortex_well", x: 300, y: 240, r: 82, pull: 120 },
-        { type: "vortex_well", x: 600, y: 350, r: 86, pull: 140 },
-        { type: "shifting_gate", x: 420, y: 320, w: 26, h: 192, period: 3.4, openRatio: 0.45, phase: 0 },
-        { type: "shifting_gate", x: 730, y: 210, w: 26, h: 302, period: 2.8, openRatio: 0.42, phase: 1.4 },
+        { type: "rotating_ice_gate", x: 310, y: 235, beamLength: 88, speed: 1.35, phase: 0 },
+        { type: "rotating_ice_gate", x: 560, y: 315, beamLength: 96, speed: -1.55, phase: 0.9 },
+        { type: "rotating_ice_gate", x: 730, y: 245, beamLength: 84, speed: 1.75, phase: 1.8 },
+        { type: "trailing_shadow", delay: 3.0 },
       ],
     },
   ]);
@@ -806,6 +812,23 @@
           const t = (engine.elapsed + o.phase) % o.period;
           o.active = t < o.activeDuration;
           if (o.active && circleRectOverlap(engine.player.x, engine.player.y, engine.player.r, o.x, o.y, o.w, o.h)) {
+            damagePlayer();
+          }
+          break;
+        }
+        case "rotating_ice_gate": {
+          o.angle = engine.elapsed * o.speed + (o.phase || 0);
+          const bx = o.x + Math.cos(o.angle) * o.beamLength;
+          const by = o.y + Math.sin(o.angle) * o.beamLength;
+          const segDx = bx - o.x;
+          const segDy = by - o.y;
+          const t = Math.max(
+            0,
+            Math.min(1, ((engine.player.x - o.x) * segDx + (engine.player.y - o.y) * segDy) / (segDx * segDx + segDy * segDy))
+          );
+          const px = o.x + t * segDx;
+          const py = o.y + t * segDy;
+          if (Math.hypot(engine.player.x - px, engine.player.y - py) < engine.player.r + 6) {
             damagePlayer();
           }
           break;
@@ -1471,6 +1494,22 @@
         ctx.fillRect(o.x, o.y, o.w, o.h);
         ctx.strokeRect(o.x, o.y, o.w, o.h);
         break;
+      case "rotating_ice_gate": {
+        const bx = o.x + Math.cos(o.angle) * o.beamLength;
+        const by = o.y + Math.sin(o.angle) * o.beamLength;
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.9)";
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(o.x, o.y);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.fillStyle = "#ccfbf1";
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
       case "crystal_barrier": {
         const bx = o.x + Math.cos(o.angle) * o.beamLength;
         const by = o.y + Math.sin(o.angle) * o.beamLength;

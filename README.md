@@ -74,6 +74,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Rebuilt Level 04 as **Frostfall Abyss** with vertical glacier exploration, moving ice platforms, mid-level checkpoints, and `5 Cryo-Cores + Aperture` objectives.
 - Enforces **exactly two obstacle types**: **Falling Icicles** and the **3-second Trailing Shadow**.
 
+## Phase 10 – Level 05: Aurora Crown
+
+- Rebuilt Level 05 as **Aurora Crown** — the final, hardest chamber featuring moving platforms, mid-level checkpoints, complex aperture capture (`3 Seals + 5 Cryo-Cores`), and the genuine final victory state.
+- Enforces **exactly two obstacle types**: **Rotating Ice Gates** and the **3-second Trailing Shadow**.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
