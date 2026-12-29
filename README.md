@@ -96,6 +96,11 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - Added a live **Exposure timing bar** beneath the `APERTURE` HUD readout.
 - Added a persistent **Progress Summary** (`Chambers Cleared • Achievements • Captures`) on the main menu panel.
 
+## Phase 14 – Responsive Touch Controls
+
+- Added mobile touch buttons for **aperture rotation** (`⟲` / `⟳`), **light activation** (`LIGHT`), and **jump** (`JUMP`) alongside the D-pad for simultaneous multi-touch actions.
+- Added safe input cancellation on `pointercancel`, `blur`, and `visibilitychange` plus `orientationchange` canvas resizing without affecting desktop keyboard/mouse inputs.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.

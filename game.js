@@ -322,6 +322,9 @@
     btnPlayAgain: document.getElementById("btn-play-again"),
     btnVictoryMenu: document.getElementById("btn-victory-menu"),
     btnPulseTouch: document.getElementById("btn-pulse-touch"),
+    btnRotLeftTouch: document.getElementById("btn-rot-left-touch"),
+    btnRotRightTouch: document.getElementById("btn-rot-right-touch"),
+    btnLightTouch: document.getElementById("btn-light-touch"),
   };
 
   // ========================================================================
@@ -717,6 +720,46 @@
     dom.btnPulseTouch.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       engine.player.jumpBufferTimer = JUMP_BUFFER_TIME;
+    });
+
+    const bindHoldButton = (el, onChange) => {
+      if (!el) return;
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        onChange(true);
+      });
+      const release = (e) => {
+        e.preventDefault();
+        onChange(false);
+      };
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointerleave", release);
+      el.addEventListener("pointercancel", release);
+    };
+    bindHoldButton(dom.btnRotLeftTouch, (v) => (engine.input.rotateLeft = v));
+    bindHoldButton(dom.btnRotRightTouch, (v) => (engine.input.rotateRight = v));
+    if (dom.btnLightTouch) {
+      dom.btnLightTouch.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        triggerPulse();
+      });
+    }
+
+    // Clear stuck touch/key inputs on blur or visibility change
+    const clearAllInputs = () => {
+      engine.input.up = false;
+      engine.input.down = false;
+      engine.input.left = false;
+      engine.input.right = false;
+      engine.input.rotateLeft = false;
+      engine.input.rotateRight = false;
+      engine.input.capture = false;
+      engine.input.pointerActive = false;
+    };
+    window.addEventListener("blur", clearAllInputs);
+    window.addEventListener("pointercancel", clearAllInputs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearAllInputs();
     });
   }
 
@@ -1734,6 +1777,9 @@
     bindButtons();
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", () => {
+      window.setTimeout(resizeCanvas, 120);
+    });
 
     loadLevel(0, true);
     setState(GameState.MENU);
