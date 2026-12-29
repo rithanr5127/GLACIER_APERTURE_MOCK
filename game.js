@@ -18,6 +18,8 @@
   const JUMP_VELOCITY = -470;
   const COYOTE_TIME = 0.12;
   const JUMP_BUFFER_TIME = 0.12;
+  const SHADOW_DELAY = 3.0; // Exact 3-second trailing shadow
+  const SHADOW_RADIUS = 12;
 
   // Clean Game States
   const GameState = Object.freeze({
@@ -299,6 +301,8 @@
       coyoteTimer: 0,
       jumpBufferTimer: 0,
     },
+    shadowHistory: [],
+    shadow: { x: 86, y: 470, active: false },
     platforms: [],
     cores: [],
     seals: [],
@@ -417,6 +421,8 @@
       coyoteTimer: 0,
       jumpBufferTimer: 0,
     };
+    engine.shadowHistory = [];
+    engine.shadow = { x: engine.level.spawn.x, y: engine.level.spawn.y, active: false };
 
     engine.platforms = (engine.level.platforms || []).map((pf) => ({ ...pf }));
 
@@ -490,11 +496,21 @@
   function damagePlayer() {
     if (engine.invulnTimer > 0) return;
     engine.lives -= 1;
-    engine.invulnTimer = 1.2;
+    engine.invulnTimer = 1.4;
     engine.player.x = engine.level.spawn.x;
     engine.player.y = engine.level.spawn.y;
     engine.player.vx = 0;
     engine.player.vy = 0;
+    // Fair respawn: reset trailing shadow & transient hazard states
+    engine.shadowHistory = [];
+    engine.shadow = { x: engine.level.spawn.x, y: engine.level.spawn.y, active: false };
+    for (const o of engine.obstacles) {
+      if (o.type === "cracking_floe") {
+        o.cracked = false;
+        o.collapseTimer = 0;
+        o.collapsed = false;
+      }
+    }
     updateHud();
     if (engine.lives <= 0) {
       setState(GameState.GAME_OVER);
@@ -865,6 +881,25 @@
       }
     }
 
+    // Exact 3-second trailing shadow (recorded player positions, pauses/resets cleanly)
+    engine.shadowHistory.push({ t: engine.elapsed, x: engine.player.x, y: engine.player.y });
+    const targetTime = engine.elapsed - SHADOW_DELAY;
+    let sample = null;
+    while (engine.shadowHistory.length > 0 && engine.shadowHistory[0].t <= targetTime) {
+      sample = engine.shadowHistory.shift();
+    }
+    if (sample) {
+      engine.shadow.x = sample.x;
+      engine.shadow.y = sample.y;
+      engine.shadow.active = true;
+    }
+    if (engine.shadow.active && engine.invulnTimer <= 0) {
+      const sDist = Math.hypot(engine.player.x - engine.shadow.x, engine.player.y - engine.shadow.y);
+      if (sDist < engine.player.r + SHADOW_RADIUS - 3) {
+        damagePlayer();
+      }
+    }
+
     // Collect Cryo-Cores
     let hudDirty = false;
     for (const c of engine.cores) {
@@ -1208,6 +1243,30 @@
 
     // Player Probe
     const p = engine.player;
+
+    // 3-Second Trailing Shadow (echo trail + dark silhouette)
+    if (engine.shadow.active) {
+      const s = engine.shadow;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, SHADOW_RADIUS + 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(251, 113, 133, 0.16)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, SHADOW_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fecdd3";
+      ctx.font = "700 8px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("3s", s.x, s.y);
+      ctx.restore();
+    }
+
     ctx.save();
     if (engine.pulseTimer > 0) {
       const pr = p.r + (1 - engine.pulseTimer / 0.35) * 64;

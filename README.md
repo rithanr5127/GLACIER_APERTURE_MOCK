@@ -47,6 +47,12 @@ A responsive 2D glacial chamber navigation game built strictly with **HTML, CSS,
 - **Alignment detection** and **exposure timing** meter (`0% → 100%`) displayed both on the canvas and in the HUD (`APERTURE` readout).
 - Accurate **silhouette capture** triggers only when both alignment and exposure conditions are satisfied.
 
+## Phase 05 – Shadow and Core Obstacles
+
+- Exact **3-second trailing shadow** driven by recorded player positions (`SHADOW_DELAY = 3.0s`).
+- Accurate shadow collision detection with fair respawn (resets shadow buffer, player velocity, and transient hazards like cracking floes).
+- All five levels maintain **exactly two obstacle types per level**, with hazard timers and the shadow pausing, resuming, and resetting cleanly with the game state machine.
+
 ## Running Locally
 
 Open `index.html` in any modern desktop or mobile browser. No build step or external dependencies required.
